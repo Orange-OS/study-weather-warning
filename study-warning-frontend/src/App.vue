@@ -1,0 +1,147 @@
+<script setup>
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import HeaderBar from './components/HeaderBar.vue'
+import KpiPanel from './components/KpiPanel.vue'
+import StationList from './components/StationList.vue'
+import TrendChart from './components/TrendChart.vue'
+import MapPanel from './components/MapPanel.vue'
+import TimelineBar from './components/TimelineBar.vue'
+import ForecastPanel from './components/ForecastPanel.vue'
+import RankPanel from './components/RankPanel.vue'
+import PipelinePanel from './components/PipelinePanel.vue'
+import { FORECAST, META, SERIES, STATIONS } from './data/mock'
+import { loadSnapshot } from './api/weather'
+
+const stations = ref(STATIONS)
+const stationsByTime = ref({})
+const times = ref([])
+const selectedTime = ref('')
+const series = ref(SERIES)
+/** 趋势图只画最近 8 档，避免点太密 */
+const trendSeries = computed(() => series.value.slice(-8))
+const forecast = ref(FORECAST)
+const meta = ref({ ...META, live: false })
+/** 在地图上隐藏的点位（code 列表） */
+const hiddenStations = ref([])
+const ready = ref(false)
+const scale = ref(1)
+const stageWidth = ref(1920)
+
+let refreshTimer = null
+
+/** 「区县实况」列表当前展示的档位数据；未选或该档缺失时退回最新一档 */
+const viewStations = computed(() => stationsByTime.value[selectedTime.value] || stations.value)
+
+/** 当前查看档位的 HH:mm（头部/KPI/时间轴共用） */
+const viewTimeLabel = computed(() => {
+  const t = selectedTime.value || ''
+  return t ? String(t).slice(11, 16) : String(meta.value.updatedAt || '').slice(11, 16)
+})
+
+function selectTime(iso) {
+  if (iso) selectedTime.value = iso
+}
+
+function toggleStationVisibility(code) {
+  const list = hiddenStations.value
+  hiddenStations.value = list.includes(code) ? list.filter((c) => c !== code) : [...list, code]
+}
+
+async function refresh() {
+  const snap = await loadSnapshot()
+  if (snap && snap.stations?.length) {
+    stations.value = snap.stations
+    stationsByTime.value = snap.stationsByTime || {}
+    times.value = snap.times || []
+    // 默认最新档（times 已按时间倒序）；所选档位失效时回退
+    if (!selectedTime.value || !stationsByTime.value[selectedTime.value]) {
+      selectedTime.value = times.value[0] || ''
+    }
+    if (snap.series?.length) series.value = snap.series
+    if (snap.forecast?.length === 7) forecast.value = snap.forecast
+    meta.value = { ...META, ...snap.meta }
+  }
+  if (!ready.value) ready.value = true
+}
+
+/**
+ * 大屏适配策略：
+ *  - 高度固定 1080，按窗口高度算缩放比，保证纵向永远铺满；
+ *  - 舞台宽度按「窗口宽 / 缩放比」反算，于是横向也永远铺满，
+ *    多出来的宽度全部给中间列（左右两列固定 400），不会出现左右黑边；
+ *  - 宽度限制在 1366~3840，竖屏等极端比例退化为居中留边，避免左列被压塌。
+ */
+function fit() {
+  const raw = window.innerHeight / 1080
+  const s = Math.max(0.3, Math.min(4, raw))
+  let width = window.innerWidth / s
+  let scaleToUse = s
+  // 窗口过窄（竖屏/小窗）时按高度缩放会把左列挤塌，这时改为以最小宽度 1366 反算缩放
+  if (width < 1366) {
+    width = 1366
+    scaleToUse = window.innerWidth / 1366
+  }
+  // 超宽屏不超过 3840，避免中间列被拉得过于扁平
+  width = Math.min(width, 3840)
+  if (width === 3840 && window.innerWidth / scaleToUse > 3840) {
+    scaleToUse = window.innerWidth / 3840
+  }
+  scale.value = Number(scaleToUse.toFixed(4))
+  stageWidth.value = Math.round(width)
+}
+
+onMounted(() => {
+  fit()
+  window.addEventListener('resize', fit)
+  refresh()
+  refreshTimer = setInterval(refresh, 60_000)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('resize', fit)
+  clearInterval(refreshTimer)
+})
+</script>
+
+<template>
+  <div class="viewport">
+    <div class="stage" :style="{ width: stageWidth + 'px', transform: `scale(${scale})` }">
+      <div class="bg"></div>
+
+      <div class="screen">
+        <HeaderBar :meta="meta" :stations="viewStations" :live="!!meta.live" />
+
+        <div class="body">
+          <div class="col left">
+            <KpiPanel :stations="viewStations" :meta="meta" :time-label="viewTimeLabel" />
+            <StationList
+              v-model:selected-time="selectedTime"
+              :stations="viewStations"
+              :times="times"
+              :hidden-codes="hiddenStations"
+              @toggle-visibility="toggleStationVisibility"
+            />
+            <TrendChart :series="trendSeries" />
+          </div>
+
+          <div class="col mid">
+            <MapPanel v-if="ready" :stations="viewStations" :meta="meta" :hidden-codes="hiddenStations" />
+            <TimelineBar
+              :series="series"
+              :times="times"
+              :selected-time="selectedTime"
+              :meta="meta"
+              @select="selectTime"
+            />
+          </div>
+
+          <div class="col right">
+            <ForecastPanel :forecast="forecast" />
+            <RankPanel :stations="viewStations" />
+            <PipelinePanel :meta="meta" :live="!!meta.live" />
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
