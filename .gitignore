@@ -1,0 +1,22 @@
+# 后端构建产物
+**/target/
+!.mvn/wrapper/maven-wrapper.jar
+
+# IDE
+*.iml
+.idea/
+.vscode/
+
+# 日志与运行时产物
+*.log
+**/logs/
+
+# 部署产物与真实凭据，不进代码库
+**/deploy/.env
+**/deploy/docker/artifacts/*.jar
+
+# 前端依赖（若后续引入构建工具）
+**/node_modules/
+**/dist/
+**/.pkg/
+**/build/districts/
