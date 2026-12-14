@@ -14,6 +14,9 @@ public class GridSyncResult {
     /** 配置是否开启 */
     private boolean enabled = true;
 
+    /** 上一轮还没结束，本轮被跳过（防重入） */
+    private boolean skipped;
+
     /** 本轮网格总点数 */
     private int totalPoints;
 

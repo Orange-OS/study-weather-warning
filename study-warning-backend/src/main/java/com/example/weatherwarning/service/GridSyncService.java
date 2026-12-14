@@ -18,6 +18,7 @@ import org.springframework.util.StringUtils;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * 格点场同步编排：生成网格 → 分块抓取 → 按要素展开成场 → 统计 → 幂等写库 → 清理过期。
@@ -37,10 +38,29 @@ public class GridSyncService {
     private final ObjectMapper objectMapper;
 
     /**
+     * 防重入：一轮 12 批 + 限流退避可能跑两三分钟，而 cron 每小时一次、
+     * 启动采集也可能与 cron 撞上。两轮并发会把上游每分钟限流打满（实测 429），所以只允许一轮在跑。
+     */
+    private final ReentrantLock running = new ReentrantLock();
+
+    /**
      * 采一轮格点场。
      */
     public GridSyncResult sync() {
         GridSyncResult result = new GridSyncResult();
+        if (!running.tryLock()) {
+            log.warn("[grid] 上一轮采集还没结束，本轮跳过（避免并发请求打满上游限流）");
+            result.setSkipped(true);
+            return result;
+        }
+        try {
+            return doSync(result);
+        } finally {
+            running.unlock();
+        }
+    }
+
+    private GridSyncResult doSync(GridSyncResult result) {
         WeatherProperties.Grid cfg = properties.getGrid();
         if (!cfg.isEnabled()) {
             result.setEnabled(false);

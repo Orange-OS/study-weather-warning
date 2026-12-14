@@ -94,6 +94,19 @@ public class WeatherProperties {
         /** 单批最大尝试次数（含首次） */
         private int maxRetry = 3;
 
+        /**
+         * 批与批之间的间隔（毫秒）。12 批连着打会触发 Open-Meteo 的「每分钟请求上限」，
+         * 实测会返回 429 Minutely API request limit exceeded，所以默认在批间留一点空。
+         * 实测 1.2s 约每 75s 撞一次限流，7s 才稳定通过，代价是一轮约 2 分钟（每小时一次，可接受）。
+         */
+        private int batchIntervalMs = 7000;
+
+        /** 触发 429 后等待多久再重试（毫秒）。上游提示「try again in one minute」，取 61s */
+        private int rateLimitWaitMs = 61000;
+
+        /** 一轮里最多因限流等待几次（每次 61s，避免无限等） */
+        private int rateLimitRetry = 2;
+
         /** 指定模式（如 ecmwf_ifs025）；留空 = best_match */
         private String model = "";
 
@@ -108,6 +121,9 @@ public class WeatherProperties {
 
         /** 启动后是否立即采一次（默认关，避免启动被 12 批请求拖慢） */
         private boolean runOnStartup = false;
+
+        /** run-on-startup 打开时，启动后延迟多久再采（毫秒），给点位启动同步让出限流窗口 */
+        private long startupDelayMs = 90000;
 
         @Data
         public static class Bounds {

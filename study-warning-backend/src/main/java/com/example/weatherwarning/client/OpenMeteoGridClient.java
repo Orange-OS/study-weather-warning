@@ -18,6 +18,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.regex.Pattern;
 
 /**
  * 格点场客户端：一次请求携带多组 latitude/longitude，把整片网格抓回来。
@@ -33,6 +34,10 @@ import java.util.Objects;
 @Slf4j
 @Component
 public class OpenMeteoGridClient {
+
+    /** 上游限流返回 429 + "Minutely API request limit exceeded"，Spring 会包成 HttpClientErrorException */
+    private static final Pattern RATE_LIMIT = Pattern.compile("429|Too Many Requests|Minutely API request limit",
+            Pattern.CASE_INSENSITIVE);
 
     private final RestTemplate gridRestTemplate;
     private final WeatherProperties properties;
@@ -75,6 +80,11 @@ public class OpenMeteoGridClient {
             } catch (Exception e) {
                 failedChunks++;
                 log.warn("[grid] 第 {}/{} 批（点 {}~{}）抓取失败：{}", batchNo, chunks, from, to - 1, e.getMessage());
+            } finally {
+                // 批间留空：连打 12 批会撞上游的每分钟限流窗口
+                if (to < total) {
+                    sleepQuietly(Math.max(0, properties.getGrid().getBatchIntervalMs()));
+                }
             }
         }
 
@@ -109,28 +119,55 @@ public class OpenMeteoGridClient {
      */
     private String request(String url, int from, int to) {
         int maxTry = Math.max(1, properties.getGrid().getMaxRetry());
+        int maxRateWait = Math.max(0, properties.getGrid().getRateLimitRetry());
+        int rateWaits = 0;
+        int tries = 0;
         RuntimeException lastError = null;
 
-        for (int attempt = 1; attempt <= maxTry; attempt++) {
+        while (tries < maxTry) {
+            tries++;
             try {
                 String body = gridRestTemplate.getForObject(url, String.class);
                 if (!StringUtils.hasText(body)) {
                     throw new WeatherFetchException("响应为空");
                 }
-                if (attempt > 1) {
-                    log.info("[grid] 点 {}~{} 第 {} 次尝试成功", from, to - 1, attempt);
+                if (tries > 1) {
+                    log.info("[grid] 点 {}~{} 第 {} 次尝试成功", from, to - 1, tries);
                 }
                 return body;
             } catch (RuntimeException e) {
                 lastError = e;
-                log.warn("[grid] 点 {}~{} 第 {}/{} 次抓取失败：{}", from, to - 1, attempt, maxTry, e.getMessage());
-                if (attempt < maxTry) {
-                    sleepQuietly(1000L * attempt);
+                // 限流不能按「1s、2s」这种短退避硬撞，等满一个限流窗口再试，且不占用普通重试次数
+                if (isRateLimited(e) && rateWaits < maxRateWait) {
+                    rateWaits++;
+                    long wait = properties.getGrid().getRateLimitWaitMs();
+                    log.warn("[grid] 点 {}~{} 触发上游限流，等待 {}s 后重试（限流重试 {}/{}）",
+                            from, to - 1, wait / 1000, rateWaits, maxRateWait);
+                    sleepQuietly(wait);
+                    tries--;
+                    continue;
+                }
+                log.warn("[grid] 点 {}~{} 第 {}/{} 次抓取失败：{}", from, to - 1, tries, maxTry, e.getMessage());
+                if (tries < maxTry) {
+                    sleepQuietly(1000L * tries);
                 }
             }
         }
         throw new WeatherFetchException(
                 "格点批次抓取失败（点 " + from + "~" + (to - 1) + "），已重试 " + maxTry + " 次", lastError);
+    }
+
+    private boolean isRateLimited(Throwable error) {
+        Throwable cur = error;
+        int depth = 0;
+        while (cur != null && depth++ < 5) {
+            String message = cur.getMessage();
+            if (message != null && RATE_LIMIT.matcher(message).find()) {
+                return true;
+            }
+            cur = cur.getCause();
+        }
+        return false;
     }
 
     /**

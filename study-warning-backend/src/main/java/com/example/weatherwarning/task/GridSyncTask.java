@@ -33,6 +33,10 @@ public class GridSyncTask {
                 log.info("=== 格点场同步任务结束：已关闭（weather.grid.enabled=false）===");
                 return;
             }
+            if (result.isSkipped()) {
+                log.info("=== 格点场同步任务结束：上一轮还没跑完，本轮跳过 ===");
+                return;
+            }
             log.info("=== 格点场同步任务结束：{} 要素 / {} 行，有效格点 {}/{} ===",
                     result.getVariables(), result.getRows(), result.getValidPoints(), result.getTotalPoints());
         } catch (Throwable t) {

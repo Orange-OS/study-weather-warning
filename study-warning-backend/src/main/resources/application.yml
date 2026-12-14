@@ -87,11 +87,15 @@ weather:
     connect-timeout: 5000      # 毫秒
     read-timeout: 20000        # 毫秒，多坐标响应比单点大得多
     max-retry: 3               # 单批重试次数（含首次）
+    batch-interval-ms: 7000    # 批间间隔：实测 1.2s 会撞上游每分钟限流（429），7s 稳定，一轮约 2 分钟
+    rate-limit-wait-ms: 61000  # 撞到 429 后等满一个限流窗口再重试
+    rate-limit-retry: 2        # 一轮里最多因限流等待几次
     model: ""                  # 空 = best_match；可填 ecmwf_ifs025 等指定模式
     zone: Asia/Shanghai        # 决定 current.time 口径（本地时间）
     cron: "0 5 * * * ?"        # 每小时第 5 分，错开 15 分钟一档的点位任务
     retention-days: 3          # 场次保留天数，过期每小时清一次
     run-on-startup: false      # 启动采一轮（12 批请求会拖慢启动，默认关）
+    startup-delay-ms: 90000    # 启动采集前先等 90s，避开点位启动同步的限流窗口
   # ----------------------------------------------------------
   # 采集地点不再写在配置文件里，改为从数据库表 weather_location 读取
   # 新增/停用点位：改表数据即可，下一轮抓取自动生效，无需重启
