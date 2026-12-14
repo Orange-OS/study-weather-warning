@@ -59,6 +59,7 @@ study-warning-frontend/
 ├── preview.png                 设计稿 1920×1080
 ├── preview@2x.png              高清 3840×2160
 ├── preview-grid.png            接入格点色斑后的实拍（1120 格点场）
+├── preview-live-grid.png       线上实拍（192.168.1.8，22:00 场，-15.9~-3.4℃）
 └── dist/                       构建产物（npm run build）
 ```
 

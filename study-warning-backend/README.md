@@ -149,6 +149,29 @@ GET https://api.open-meteo.com/v1/forecast
 2. `weather.grid.variables` 里加上它的字段名
 3. 前端 `utils/gridScale.js` 的 `GRID_SCALES` 加一套色阶（不加也能跑，会退到气温色阶）
 
+### 限流与并发（线上实测踩过的坑）
+
+Open-Meteo 免费档有**每分钟请求上限**，且多点请求按坐标数折算权重——一「批」100 坐标 × 6 要素的权重远不止 1 次。
+上线第一轮就撞上了：
+
+```
+429 Too Many Requests: {"reason":"Minutely API request limit exceeded. Please try again in one minute."}
+→ 12 批里 5 批失败，1120 点只拿到 700 点
+```
+
+三个修正，缺一不可：
+
+| 问题 | 处理 |
+|---|---|
+| 12 批连着打，约 75s 就撞限流 | `batch-interval-ms` 默认 **7000**，一轮拉长到约 2 分钟（每小时一次，无所谓） |
+| 429 被当成普通失败按 1s/2s 重试，等于硬撞 | 识别 429 后等 `rate-limit-wait-ms`（**61s**，上游说 one minute）再试，且不占普通重试次数；`rate-limit-retry` 限定最多等 2 次 |
+| 启动那轮与 `scheduling-1` 的 cron 轮同时跑，两轮互抢额度 | `GridSyncService.sync()` 用 `ReentrantLock.tryLock()` **防重入**，抢不到锁直接跳过本轮并记日志；启动采集再额外延迟 `startup-delay-ms`（90s），给点位启动同步让路 |
+
+修正后同一环境实测：**1120/1120 点、0/12 批失败、耗时 120s**。
+
+> 如果以后把 `step` 调小（点数翻几倍），批数会同步翻倍，记得把 `batch-interval-ms` 一起调大，
+> 或者干脆接受一轮跑三五分钟——反正每小时只跑一次。
+
 ## 配置
 
 [`application.yml`](src/main/resources/application.yml) 只保留接口与调度参数，点位在数据库里：
@@ -171,9 +194,13 @@ weather:
     enabled: true
     step: 0.05                # 格距（度）≈ 5km → 40×28 = 1120 点
     chunk-size: 100           # 单批坐标数 → 每轮 12 批请求
+    batch-interval-ms: 7000   # 批间间隔：实测 1.2s 会撞 429 限流，7s 稳定（一轮约 2 分钟）
+    rate-limit-wait-ms: 61000 # 撞到 429 后等满一个限流窗口再重试，不当普通重试
+    rate-limit-retry: 2       # 一轮里最多因限流等待几次
     cron: "0 5 * * * ?"       # 每小时第 5 分，错开点位任务
     retention-days: 3
     run-on-startup: false     # 12 批请求会拖慢启动，默认关
+    startup-delay-ms: 90000   # 打开上一项时先等 90s，让点位启动同步先跑完
 ```
 
 实况与预报是两条独立任务：上游 `current` 为 15 分钟一档，`daily` 每天仅 4 次跑批，频率差一个数量级，
@@ -263,6 +290,8 @@ com.example.weatherwarning
    全轮一个有效点都没有才判失败；每轮结束顺手清理过期场次，避免 `weather_grid` 无限增长。
 8. **色斑不在后端画**：后端只给「元数据 + 一维场」，插值、配色、行政区裁剪都在前端 canvas 里做，
    换配色/换插值方式不用重新发后端。
+9. **上游限流当一等公民对待**：批间节流、429 长退避、一轮防重入，三者是一套；
+   只做其中一个都会在线上某个时刻翻车（详见上一节实测）。
 
 ## 扩展点
 
