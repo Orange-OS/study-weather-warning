@@ -1,0 +1,282 @@
+# study-warning-backend
+
+Spring 自带定时任务（`@Scheduled`）定时抓取天气数据并落库的后端服务，对外提供只读查询接口。
+
+> 工作区总览见上级 [`../README.md`](../README.md)；前端大屏在 [`../study-warning-frontend`](../study-warning-frontend)。
+
+## 技术栈
+
+| 项 | 版本 | 说明 |
+|---|---|---|
+| JDK | 1.8 | 本机 1.8.0_361，因此 Spring Boot 只能停在 2.7.x |
+| Spring Boot | 2.7.18 | `@EnableScheduling` + `@Scheduled` 实现定时任务 |
+| MyBatis-Plus | 3.5.12 | 内置 `ON DUPLICATE KEY UPDATE` 幂等写入 |
+| MySQL | 5.7.41 | 库名 `weather_warning` |
+| HTTP 客户端 | Spring `RestTemplate` | 不引入第三方 HTTP 库 |
+
+## 数据源
+
+[Open-Meteo](https://open-meteo.com/en/docs) —— 免费、无需注册、无需 Key，UTF-8 JSON。
+
+```
+GET https://api.open-meteo.com/v1/forecast
+    ?latitude=39.9042&longitude=116.4074
+    &current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,
+             weather_code,pressure_msl,wind_speed_10m,wind_direction_10m
+    &daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,
+           precipitation_probability_max,wind_speed_10m_max,wind_direction_10m_dominant,
+           sunrise,sunset
+    &timezone=Asia/Shanghai&forecast_days=7
+```
+
+- `current.time` 已按请求时区返回本地时间（如 `2026-12-13T13:30`），代码中直接 `LocalDateTime.parse`，不做二次时区换算。
+- 天气码为 WMO 码，`WeatherCodeEnum` 映射成中文（0 晴 / 61 小雨 / 95 雷阵雨 …），未知码兜底「未知」。
+
+## 数据库表
+
+| 表 | 用途 | 唯一键（幂等依据） |
+|---|---|---|
+| `weather_location` | **采集地点配置（点位来源）** | `uk_code (code)` |
+| `weather_current` | 天气实况快照 | `uk_loc_time (location_code, data_time)` |
+| `weather_daily` | 逐日预报 | `uk_loc_date (location_code, forecast_date)` |
+| `weather_grid` | **格点场（网格数据）** | `uk_var_time (variable, data_time)` |
+
+建库建表脚本：[`src/main/resources/db/schema.sql`](src/main/resources/db/schema.sql)
+点位初始化脚本：[`src/main/resources/db/init-shijiazhuang.sql`](src/main/resources/db/init-shijiazhuang.sql)（石家庄市 21 个区县）
+
+```bash
+mysql -uroot -p123456 --default-character-set=utf8mb4 < src/main/resources/db/schema.sql
+mysql -uroot -p123456 --default-character-set=utf8mb4 < src/main/resources/db/init-shijiazhuang.sql
+```
+
+## 采集点位（数据库驱动）
+
+点位**不再写在配置文件里**，改为从 `weather_location` 表读取，每轮抓取前实时查库：
+
+```sql
+-- 新增/修改点位
+INSERT INTO weather_location (code, name, province, city, latitude, longitude, timezone, enabled, sort_no)
+VALUES ('130125', '行唐县', '河北省', '石家庄市', 38.437422, 114.552734, 'Asia/Shanghai', 1, 110)
+ON DUPLICATE KEY UPDATE latitude = VALUES(latitude), longitude = VALUES(longitude);
+
+-- 停用点位（保留历史数据）
+UPDATE weather_location SET enabled = 0 WHERE code = '130125';
+
+-- 调整采集顺序
+UPDATE weather_location SET sort_no = 5 WHERE code = '130102';
+```
+
+改完表数据即生效，**不用改代码、不用重启**（下一轮 cron 自动按新点位抓取）。
+
+| 字段 | 说明 |
+|---|---|
+| `code` | 主键标识，用国标行政区划代码（如 `130125`） |
+| `name` / `province` / `city` | 名称与归属，入库时 `location_name` 存「市+区县」避免同名混淆 |
+| `latitude` / `longitude` | WGS84 坐标 |
+| `enabled` | `1` 启用 / `0` 停用 |
+| `sort_no` | 采集顺序 |
+
+当前点位：石家庄市 **8 区 + 11 县 + 2 县级市 = 21 个**（辛集市 130181 自 2013 年起为河北省直管，不计入）。
+
+## 格点场（网格数据）
+
+除了「21 个区县各一个值」，还需要「整片区域每 5km 一个值」来画连续色斑。这就是格点场，和点位是两条独立链路：
+点位每分钟都不便宜（21 个请求），格点一次就是十几批请求、几十万字符的场数据，频率和存储形态完全不同，
+所以**单独一张表、单独一条 cron、单独一组接口**。
+
+### 抓取方式：多坐标批量请求
+
+Open-Meteo 支持一次传多组经纬度，返回 JSON **数组**（单坐标时返回对象，客户端两种都能解析）：
+
+```
+GET https://api.open-meteo.com/v1/forecast
+    ?latitude=37.435,37.435,...,38.763
+    &longitude=113.525,113.575,...,115.483
+    &current=temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m,wind_direction_10m,pressure_msl
+    &timezone=Asia/Shanghai
+```
+
+- 默认网格：市域外框 `113.525~115.483 / 37.435~38.763`、格距 `0.05°` → **40×28 = 1120 点**
+- 每批 `chunk-size=100` 个坐标 → **每轮 12 次请求**；逐小时跑一轮 ≈ 288 次/天，
+  加上点位采集约 2100 次/天，仍在免费额度（约 1 万/天）内
+- 点数按 `round(跨度/格距)+1` 算，再由点数反算精确格距，两端格点正好落在边界上（前端按 bbox 贴图不错位）
+- 单批失败只记 WARN 并跳过该批（对应点缺测），不中断整轮；全轮无有效点才判上游不可用
+
+### 存储形态：一个时次 × 一个要素 = 一行
+
+`grid_data` 存**行优先的一维 JSON 数组**，下标 `row * nx + col`（row 0 最南、col 0 最西），
+缺测为 `null`。1120 个数字约 4.4KB，一次抓取只写 6 行。
+
+> 为什么不一个格点一行：1120 点 × 6 要素 × 逐小时，一天就是 16 万行，查询和清理都会变成负担；
+> 而前端的用法就是「一次要整场」，一维数组反而是最合适的形态。
+
+同一时次重复采集按 `uk_var_time` 幂等；`retention-days` 默认 3 天，每轮结束顺手删过期场次。
+
+### 代码结构
+
+| 类 | 职责 |
+|---|---|
+| `model/GridSpec` | 网格定义（范围 + 格距 → nx/ny/dx/dy，行优先下标），纯计算、可单测 |
+| `client/OpenMeteoGridClient` | 多坐标分批抓取，兼容数组/对象两种响应，单批重试与失败跳过 |
+| `service/GridSyncService` | 编排：生成网格 → 抓取 → 按要素展开成场 → 统计 min/max/avg → 幂等写库 → 清理过期 |
+| `service/GridQueryService` | 只读查询：最新一场、可用时次、要素清单；JSON 数组解析回 `List<Double>` |
+| `task/GridSyncTask` | `@Scheduled`，默认每小时第 5 分（`weather.grid.cron`），与点位任务错开 |
+| `controller/GridController` | `/api/weather/grid`、`/grid/times`、`/grid/fields` |
+
+### 接口
+
+| 接口 | 说明 |
+|---|---|
+| `GET /api/weather/grid?variable=temperature_2m` | 最新一场；无数据返回 **404**，前端据此回退 |
+| `GET /api/weather/grid/times?variable=temperature_2m&limit=12` | 最近可用时次（倒序 ISO 字符串） |
+| `GET /api/weather/grid/fields` | 支持的要素清单（code / 中文名 / 单位） |
+
+返回体是「网格元数据 + 一维数组」，前端按 bbox 与 nx/ny 自己还原二维场并插值渲染：
+
+```json
+{
+  "variable": "temperature_2m", "label": "气温", "unit": "℃", "dataTime": "2026-12-14T21:00",
+  "minLon": 113.525, "minLat": 37.435, "maxLon": 115.483, "maxLat": 38.763,
+  "nx": 40, "ny": 28, "dx": 0.050205, "dy": 0.049185,
+  "minValue": 1.0, "maxValue": 13.0, "avgValue": 7.0, "validCount": 1120,
+  "values": [7.0, 7.2, "…", null]
+}
+```
+
+### 想加新要素
+
+1. `enums/GridVariableEnum` 加一项（Open-Meteo 字段名 + 中文名 + 单位）
+2. `weather.grid.variables` 里加上它的字段名
+3. 前端 `utils/gridScale.js` 的 `GRID_SCALES` 加一套色阶（不加也能跑，会退到气温色阶）
+
+## 配置
+
+[`application.yml`](src/main/resources/application.yml) 只保留接口与调度参数，点位在数据库里：
+
+```yaml
+weather:
+  api:
+    base-url: https://api.open-meteo.com/v1
+    connect-timeout: 5000
+    read-timeout: 10000
+    max-retry: 3
+    forecast-days: 7
+  task:
+    enabled: true             # false 关闭定时任务
+    current-cron: "0 0/15 * * * ?"            # 实况：每 15 分钟（上游 15 分钟一档）
+    forecast-cron: "0 40 4,10,16,22 * * ?"    # 预报：每天 4 次
+    zone: Asia/Shanghai
+    run-on-startup: true      # 启动先跑一次，便于验证
+  grid:                       # 格点场（网格数据），见上一节
+    enabled: true
+    step: 0.05                # 格距（度）≈ 5km → 40×28 = 1120 点
+    chunk-size: 100           # 单批坐标数 → 每轮 12 批请求
+    cron: "0 5 * * * ?"       # 每小时第 5 分，错开点位任务
+    retention-days: 3
+    run-on-startup: false     # 12 批请求会拖慢启动，默认关
+```
+
+实况与预报是两条独立任务：上游 `current` 为 15 分钟一档，`daily` 每天仅 4 次跑批，频率差一个数量级，
+因此拆成两个 `@Scheduled` 方法、两条 cron、两个独立事务（详见 [`WeatherSyncTask`](src/main/java/com/example/weatherwarning/task/WeatherSyncTask.java)）。
+只想停其中一个时，把对应 cron 设为 `"-"`（Spring 的 `CRON_DISABLED`）即可。
+
+> 非行政区点位（如某个村）也可以写进同一张表，按 `code` 自定义唯一编码、`sort_no` 控制顺序即可；
+> 中文小地名容易重名，坐标建议直接查准（如「北协神村」= `38.36818, 114.55518`，GeoNames 8561874）。
+
+## 运行
+
+```bash
+mvn clean package -DskipTests
+java -jar target/study-weather-warning-1.0.0.jar
+```
+
+## 部署
+
+已部署到虚拟机 `192.168.1.8`：容器 `study-weather-warning`，端口 `8081`，复用宿主机 `study-mysql` 的 `weather_warning` 库。
+
+部署模型：**运行镜像固定（只含 JRE），jar 与日志用卷挂载**。更新版本只换 jar、重启容器，不重建镜像。
+
+| 宿主机 | 容器 | 说明 |
+|---|---|---|
+| `docker/artifacts/study-weather-warning.jar` | `/app/app.jar` | 只读挂载，换 jar 即更新 |
+| `logs/` | `/app/logs` | 日志落宿主机，容器重建不丢 |
+
+```powershell
+# 一键发布：打包 + 上传 jar + 重启（不重建镜像）
+powershell -ExecutionPolicy Bypass -File .\deploy\release.ps1
+```
+
+- 接口：`http://192.168.1.8:8081/api/weather/locations`
+- 日志：`/opt/study-weather-warning/logs/weather-warning.log`（按天 + 20MB 滚动，留 7 天）
+- 部署文件：[`deploy/`](deploy)（Dockerfile、docker-compose.yaml、release.ps1、.env.example）
+- 完整步骤与运维命令：[`deploy/README.md`](deploy/README.md)
+
+## 查询接口（验证用）
+
+| 接口 | 说明 |
+|---|---|
+| `GET /api/weather/locations` | 当前启用的采集点位（读 `weather_location` 表） |
+| `GET /api/weather/current?locationCode=130125` | 最近 50 条实况（不传则全部点位） |
+| `GET /api/weather/daily?locationCode=130125` | 今天起的逐日预报 |
+| `GET /api/weather/grid?variable=temperature_2m` | 最新一场格点数据（无数据 404） |
+| `GET /api/weather/grid/times?variable=temperature_2m&limit=12` | 格点可用时次 |
+| `GET /api/weather/grid/fields` | 支持的格点要素清单 |
+
+## 代码结构
+
+```
+com.example.weatherwarning
+├── WeatherWarningApplication   @EnableScheduling + @MapperScan
+├── config/WeatherProperties    weather.* 配置绑定（api / task；点位不在配置里）
+├── config/RestTemplateConfig   RestTemplate + 超时
+├── client/OpenMeteoClient      调接口，失败按 max-retry 重试（1s、2s 退避）
+├── client/OpenMeteoGridClient  格点多坐标分批抓取（数组/对象两种响应都兼容）
+├── dto/OpenMeteoResponse       响应体（@JsonProperty 映射蛇形字段）
+├── convert/WeatherConverter    响应 → 实体（纯函数，可单测）
+├── enums/WeatherCodeEnum       WMO 码 → 中文
+├── enums/GridVariableEnum      格点要素 → 中文名 + 单位
+├── model/GridSpec             网格定义（范围 + 格距 → nx/ny/下标/坐标，纯计算）
+├── model/GridSample           单个格点的抓取结果
+├── model/GridStats            场统计（min/max/avg/有效点数）
+├── entity/ mapper/             MP 实体与 Mapper（location / current / daily / grid，含 upsert 自定义 SQL）
+├── service/WeatherLocationService  从 weather_location 表读取启用点位
+├── service/WeatherDataWriter   单地点独立事务（REQUIRES_NEW）
+├── service/WeatherSyncService  遍历数据库点位编排，单地点失败不中断整轮
+├── service/GridSyncService     格点编排：生成网格 → 抓取 → 展开成场 → 统计 → 写库 → 清理
+├── service/GridQueryService    格点只读查询（最新场 / 时次 / 要素）
+├── task/WeatherSyncTask        @Scheduled 定时任务（syncCurrent 15 分钟 / syncForecast 4 次每日）
+├── task/GridSyncTask           @Scheduled 格点任务（默认每小时第 5 分）
+├── runner/StartupSyncRunner    启动即跑一次（可关闭）
+├── runner/GridStartupRunner    启动即采一轮格点（默认关闭）
+└── controller/                只读查询接口（WeatherController / GridController）
+```
+
+## 关键设计
+
+1. **幂等**：只靠唯一键 + `INSERT ... ON DUPLICATE KEY UPDATE`，不先删后插，重复执行行数稳定。
+2. **故障隔离**：单个地点抓取/入库异常只记 ERROR 并继续；定时任务方法整体 `try/catch(Throwable)`，避免调度线程被取消。
+3. **数组越界防护**：`daily.*` 各数组长度可能不一致，按最短长度截断并 WARN。
+4. **事务边界**：每个地点一个 `REQUIRES_NEW` 事务，避免一个地点失败污染整轮。
+5. **点位数据库驱动**：`weather_location` 每轮实时读取，增删停用点位无需改代码、无需重启。
+6. **限流**：21 个点位 ×（实况 96 轮 + 预报 4 轮）≈ 2100 次/天，远低于 Open-Meteo 免费额度（约 1 万/天）。
+7. **格点场与点位解耦**：单独表、单独 cron、单独接口；单批抓取失败只跳过该批（点缺测），
+   全轮一个有效点都没有才判失败；每轮结束顺手清理过期场次，避免 `weather_grid` 无限增长。
+8. **色斑不在后端画**：后端只给「元数据 + 一维场」，插值、配色、行政区裁剪都在前端 canvas 里做，
+   换配色/换插值方式不用重新发后端。
+
+## 扩展点
+
+- 新增数据源（中央气象台预警 `http://www.nmc.cn/rest/findAlarm`、Open-Meteo 空气质量等）：抽出 `WeatherProvider` 接口，新增实现即可，调度层不用改。
+- 多实例部署：`@Scheduled` 会在每个实例触发，需要引入分布式锁（如 ShedLock）或改用调度中心（xxl-job）。
+
+## 测试
+
+```bash
+mvn test
+```
+
+- `WeatherCodeEnumTest`：天气码映射与未知码兜底
+- `WeatherConverterTest`：用真实响应 fixture `src/test/resources/open-meteo-sample.json` 验证字段解析、数组不等长截断、缺失节点异常
+- `GridSpecTest`：网格尺寸/边界/下标可逆、非法参数拦截、场统计忽略缺测
+- `GridSyncServiceTest`：mock 掉 HTTP 与 Mapper，验证「点 → 场 → 统计 → 每要素一行」「全缺测不写库」「未知要素只告警」
+- `WeatherSyncIT`：真实联网 + 真实入库，默认 `@Disabled`，需要时手动开启
