@@ -1,0 +1,42 @@
+# 运行编排：镜像固定（只含 JRE），jar 与日志通过卷挂载。
+#
+# 首次部署：docker compose up -d --build        （构建运行镜像 + 启动）
+# 日常更新：scp 新 jar 覆盖 docker/artifacts/study-weather-warning.jar
+#          docker compose restart weather-warning   （只重启 JVM，不重建镜像）
+#
+# 本机内存有限（与其他项目共存），JVM 堆压到 192m，容器限 384m
+services:
+  weather-warning:
+    build: .
+    image: weather-warning-runtime:1.0
+    container_name: study-weather-warning
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Shanghai
+      JAVA_TOOL_OPTIONS: "-Xmx192m -Xms64m -XX:MaxMetaspaceSize=128m"
+      # 日志落到挂载卷，宿主机 ./logs 下直接可看
+      LOG_PATH: /app/logs
+      # 容器内覆盖 application.yml 的数据源配置
+      SPRING_DATASOURCE_URL: "jdbc:mysql://${DB_HOST}:${DB_PORT}/${DB_NAME}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true&rewriteBatchedStatements=true"
+      SPRING_DATASOURCE_USERNAME: "${DB_USER}"
+      SPRING_DATASOURCE_PASSWORD: "${DB_PASSWORD}"
+      # 实况与预报两条独立 cron，频率不同；写 ${VAR:-默认值} 避免 .env 未定义时
+      # compose 注入空字符串，导致 @Scheduled 拿到空 cron 直接启动失败
+      WEATHER_TASK_CURRENT_CRON: "${CURRENT_CRON:-0 0/15 * * * ?}"
+      WEATHER_TASK_FORECAST_CRON: "${FORECAST_CRON:-0 40 4,10,16,22 * * ?}"
+      WEATHER_TASK_ZONE: "Asia/Shanghai"
+      WEATHER_TASK_RUN_ON_STARTUP: "true"
+    volumes:
+      # 业务 jar：只读挂载，更新版本只需替换宿主机上的文件
+      - ./docker/artifacts/study-weather-warning.jar:/app/app.jar:ro
+      # 日志目录：落到宿主机，容器重建也不丢
+      - ./logs:/app/logs
+    ports:
+      - "8081:8081"     # 对外接口 http://192.168.1.8:8081/api/weather/current
+    mem_limit: 384m
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/127.0.0.1/8081' || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
