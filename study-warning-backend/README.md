@@ -39,8 +39,10 @@ GET https://api.open-meteo.com/v1/forecast
 | `weather_location` | **采集地点配置（点位来源）** | `uk_code (code)` |
 | `weather_current` | 天气实况快照 | `uk_loc_time (location_code, data_time)` |
 | `weather_daily` | 逐日预报 | `uk_loc_date (location_code, forecast_date)` |
-| `weather_grid` | **格点场（网格数据）** | `uk_var_time (variable, data_time)` |
-| `weather_grid_forecast` | **格点预报（网格预报数据）** | `uk_var_issue_valid (variable, issue_time, valid_time)` |
+
+> 原先的 `weather_grid` / `weather_grid_forecast` 两张表已随格点场下线移除（2026-12-15），
+> `schema.sql` 不再建这两张表；线上如需清理：
+> `DROP TABLE IF EXISTS weather_grid_forecast; DROP TABLE IF EXISTS weather_grid;`
 
 建库建表脚本：[`src/main/resources/db/schema.sql`](src/main/resources/db/schema.sql)
 点位初始化脚本：[`src/main/resources/db/init-shijiazhuang.sql`](src/main/resources/db/init-shijiazhuang.sql)（石家庄市 21 个区县）
@@ -79,7 +81,16 @@ UPDATE weather_location SET sort_no = 5 WHERE code = '130102';
 
 当前点位：石家庄市 **8 区 + 11 县 + 2 县级市 = 21 个**（辛集市 130181 自 2013 年起为河北省直管，不计入）。
 
-## 格点场（网格数据）
+## 格点场（网格数据）· 已下线
+
+> **2026-12-15 下线说明**
+>
+> 本节描述的实况格点链路（`OpenMeteoGridClient` / `GridSyncService` / `GridQueryService` /
+> `GridSyncTask` / `GridController` / `weather_grid` 表 / `/api/weather/grid*` 接口）
+> 以及下一节「格点预报」的对应实现**已整体删除**，`weather.grid.*` 配置也一并移除。
+> 迁移原因：多点批量抓取吃满 Open-Meteo 每日额度，且分辨率与要素都受上游接口限制。
+> 网格数据后续改为**下载 ECMWF 网格文件（GRIB）后本地解析**，届时重新设计表与接口。
+> 下文保留作为历史实现记录。
 
 除了「21 个区县各一个值」，还需要「整片区域每 5km 一个值」来画连续色斑。这就是格点场，和点位是两条独立链路：
 点位每分钟都不便宜（21 个请求），格点一次就是十几批请求、几十万字符的场数据，频率和存储形态完全不同，
@@ -173,7 +184,11 @@ Open-Meteo 免费档有**每分钟请求上限**，且多点请求按坐标数�
 > 如果以后把 `step` 调小（点数翻几倍），批数会同步翻倍，记得把 `batch-interval-ms` 一起调大，
 > 或者干脆接受一轮跑三五分钟——反正每小时只跑一次。
 
-## 格点预报（weather_grid_forecast）
+## 格点预报（weather_grid_forecast）· 已下线
+
+> 与上一节同时下线：`ForecastGridSyncService` / `ForecastGridQueryService` /
+> `ForecastGridSyncTask` / `ForecastGridStartupRunner` / `weather_grid_forecast` 表 /
+> `/api/weather/grid/forecast*` 接口均已删除。下文保留作为历史实现记录。
 
 `weather_grid` 那一节讲的是**实况场**（`current`，一个格点一个值）。预报场是另一张表、另一条链路：
 它多了「起报时次」和「有效时次」两个维度，表达的是「哪一轮预报说的未来某一刻」。

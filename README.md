@@ -18,27 +18,22 @@ Open-Meteo /v1/forecast
         ├─ WeatherSyncTask
         │    ├─ 实况：每 15 分钟（cron 0 0/15 * * * ?）
         │    └─ 预报：每天 4 次（cron 0 40 4,10,16,22 * * * ?）
-        ├─ GridSyncTask
-        │    └─ 格点实况场：每小时第 5 分（多坐标批量，1120 点 × 6 要素）
-        └─ ForecastGridSyncTask
-             └─ 格点预报场：每天 4 次（1120 点 × 48 时次 → 逐 3 小时入库）
         ▼
 MySQL  weather_warning
         ├─ weather_location   点位配置（21 个石家庄区县，数据库驱动）
         ├─ weather_current    实况快照，按 (location_code, data_time) 幂等
-        ├─ weather_daily      逐日预报，按 (location_code, forecast_date) 幂等
-        ├─ weather_grid       格点实况场（每 5km 一个值），按 (variable, data_time) 幂等
-        └─ weather_grid_forecast  格点预报场，按 (variable, issue_time, valid_time) 幂等
+        └─ weather_daily      逐日预报，按 (location_code, forecast_date) 幂等
         │
-        │  GET /api/weather/{locations,current,daily} + /api/weather/grid + /api/weather/grid/forecast
+        │  GET /api/weather/{locations,current,daily}
         ▼
-study-warning-frontend  大屏（MapLibre 地图 + 实况/预报面板 + 格点色斑；预报色斑接口已就绪，前端待接）
+study-warning-frontend  大屏（MapLibre 地图 + 实况/预报面板）
 ```
 
-格点场走的是另一条定时任务（默认每小时第 5 分）：Open-Meteo 多坐标批量请求 → 1120 个格点 →
-一维场 + 元数据入库 → 前端 canvas 渲染成色斑图并按市域裁剪。两条链路互不牵连，
-详见 [后端 README](study-warning-backend/README.md#格点场网格数据) 与
-[前端 README](study-warning-frontend/README.md#格点色斑网格数据)。
+> **格点场已下线（2026-12-15）**
+> 原先基于 Open-Meteo 多坐标批量的实况格点 / 格点预报两条链路
+> （`GridSyncTask`、`ForecastGridSyncTask`、`/api/weather/grid*`、`weather_grid` 与
+> `weather_grid_forecast` 两张表、前端 `GridOverlay` 色斑图层）全部移除。
+> 网格数据后续改为下载 ECMWF 网格文件（GRIB）后本地解析读取。
 
 ## 快速开始
 

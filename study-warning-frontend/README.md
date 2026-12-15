@@ -38,14 +38,10 @@ study-warning-frontend/
 │   ├── main.js                 挂载点
 │   ├── App.vue                 大屏骨架 + 等比缩放 + 60s 轮询
 │   ├── api/weather.js          后端接口封装（失败回退快照）
-│   ├── api/grid.js             格点场接口封装
 │   ├── data/mock.js            快照数据（点位/逐档统计/7 日预报/市域轮廓）
 │   ├── utils/format.js         温度色阶、正负号、均值
-│   ├── utils/gridScale.js      格点色阶、色阶窗口、256 级 LUT、图例渐变
-│   ├── layers/GridOverlay.js   格点色斑图层（灰度→双线性→色阶→市域遮罩→image source）
 │   ├── styles/main.css         全局样式（设计系统、面板、地图叠加层）
 │   └── components/
-│       ├── GridLegend.vue      格点图例（色阶条 + 自适应窗口刻度 + 场次）
 │       ├── HeaderBar.vue       标题 / 指标胶囊 / 实时时钟
 │       ├── KpiPanel.vue        全市实况四指标（由点位数据计算）
 │       ├── StationList.vue     21 站点列表（按气温排序 + 强度条）
@@ -122,7 +118,16 @@ npm run dev
 - **视野适配**：按 Web Mercator 自行计算 zoom 后 `jumpTo`（`map.fitBounds` 的 padding 在本版本会多算一倍，视野偏大约一倍）
 - **点位标注**：`maplibregl.Marker` 挂 DOM 元素，因此可以显示中文地名与温度气泡；中心城区 4 个区只显示圆点，避免标签重叠
 
-## 格点色斑（网格数据）
+## 格点色斑（网格数据）· 已下线
+
+> **2026-12-15 下线说明**
+>
+> 本节描述的色斑能力已随后端格点链路一起移除：`api/grid.js`、`utils/gridScale.js`、
+> `layers/GridOverlay.js`、`components/GridLegend.vue` 四个文件已删除，
+> 地图右侧竖栏不再有「格点」按钮，图层弹层也去掉了「格点色斑」项，
+> 时间轴实况/预报切换保留但不与色斑联动。
+> 后端改用 ECMWF 网格文件（GRIB）解析后，再重新接入连续场渲染。
+> 下文保留作为历史实现记录。
 
 点位是「21 个区县各一个值」，格点是「整片区域每 5km 一个值」。后者才能画出连续分布，
 所以地图上两套东西同时存在：**色斑表达连续场，点位标注表达实测点**。
