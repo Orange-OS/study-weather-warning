@@ -1,4 +1,4 @@
-<#
+﻿<#
   前端一键发布：构建 dist → 打包 tar.gz → 上传「替换包」→ 解压替换 html/ → reload nginx。
   镜像与容器不重建，只替换静态包。
 
@@ -30,7 +30,9 @@ $npm = "D:\JavaEnvironments\Node\npm.cmd"
 
 function Invoke-Remote([string]$script) {
     $b64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($script))
-    $out = (& ssh -i $KeyPath -o BatchMode=yes -o StrictHostKeyChecking=no -o LogLevel=ERROR "root@$HostIp" "echo $b64 | base64 -d | bash" 2>&1) | Out-String
+    # 远端命令自带 2>&1：不把 nginx -t 之类的 stderr 输出留给 PowerShell 当 NativeCommandError，
+    # 否则每次都刷一屏「远程命令出错」的假红字，真正的退出码反而要靠 $LASTEXITCODE 才能看清。
+    $out = (& ssh -i $KeyPath -o BatchMode=yes -o StrictHostKeyChecking=no -o LogLevel=ERROR "root@$HostIp" "echo $b64 | base64 -d | bash 2>&1" 2>&1) | Out-String
     if ($LASTEXITCODE -ne 0) { throw "remote command failed (exit $LASTEXITCODE): $out" }
     return $out
 }
@@ -76,6 +78,11 @@ if ($LASTEXITCODE -ne 0) { throw "scp package failed" }
 
 # ── 4. 替换包 → 解压 → 原子替换 html/ → 起容器/重载 ────────
 Write-Host "==> swap html and reload nginx" -ForegroundColor Cyan
-Invoke-Remote "cd $RemoteDir && bash apply.sh $RemoteDir $pkgName $KeepOld $HttpPort"
+# 把远端每一步的回显打出来（解包、版本归档、容器内外包名比对、HTTP 校验都在里面）
+# 注意：本文件必须存成 UTF-8 with BOM。Windows PowerShell 5.1 对无 BOM 文件按 GBK 解码，
+# 中文注释的字节会被错位吞掉紧随其后的代码行（表现为远程替换静默跳过、脚本却报成功）。
+$applyCmd = "cd $RemoteDir && bash apply.sh $RemoteDir $pkgName $KeepOld $HttpPort"
+$remote = Invoke-Remote $applyCmd
+Write-Host ($remote -replace "`r", "").TrimEnd()
 
 Write-Host "==> done: http://${HostIp}:$HttpPort" -ForegroundColor Green

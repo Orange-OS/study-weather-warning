@@ -64,5 +64,7 @@ echo '==> verify http'
 docker ps --filter name=study-warning-web --format '{{.Names}} | {{.Status}} | {{.Ports}}'
 curl -s -o /dev/null -w 'GET /            %{http_code}  %{size_download} B\n' "http://127.0.0.1:$PORT/"
 curl -s -o /dev/null -w 'GET /assets/js   %{http_code}  %{size_download} B\n' "http://127.0.0.1:$PORT/assets/$HOST_JS"
-curl -s -m 8 "http://127.0.0.1:$PORT/api/weather/current?locationCode=130125" | head -c 160
+# head 读够就关管道，curl 会拿到 SIGPIPE 并以 23(Write error) 退出；
+# 配合 set -o pipefail 会让整个脚本以 23 结束，被 release.ps1 误判成部署失败。
+curl -s -m 8 "http://127.0.0.1:$PORT/api/weather/current?locationCode=130125" | head -c 160 || true
 echo
