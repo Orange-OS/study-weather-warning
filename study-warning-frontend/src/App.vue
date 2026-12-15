@@ -28,6 +28,8 @@ const hiddenStations = ref([])
 const gridTimes = ref([])
 /** 预报模式下选中的预报日（MM-DD） */
 const forecastDay = ref('')
+/** 当前展示模式：observed（实况）| forecast（预报），由色斑开关与时间轴切换按钮共同控制 */
+const mapMode = ref('observed')
 const ready = ref(false)
 const scale = ref(1)
 const stageWidth = ref(1920)
@@ -68,7 +70,13 @@ async function refresh() {
       selectedTime.value = times.value[0] || ''
     }
     if (snap.series?.length) series.value = snap.series
-    if (snap.forecast?.length === 7) forecast.value = snap.forecast
+    if (snap.forecast?.length === 7) {
+      forecast.value = snap.forecast
+      // 预报数据刷新后，若之前选中的日期还在则保留，否则退回首日
+      if (!forecast.value.some((f) => f.date === forecastDay.value)) {
+        forecastDay.value = forecast.value[0]?.date || ''
+      }
+    }
     meta.value = { ...META, ...snap.meta }
     ensureForecastDay()
   }
@@ -145,6 +153,8 @@ onBeforeUnmount(() => {
               :stations="viewStations"
               :meta="meta"
               :hidden-codes="hiddenStations"
+              :ext-mode="mapMode"
+              @mode-change="mapMode = $event"
             />
             <TimelineBar
               :series="series"
@@ -154,8 +164,10 @@ onBeforeUnmount(() => {
               :forecast="forecast"
               :selected-day="forecastDay"
               :grid-times="gridTimes"
+              :mode="mapMode"
               @select="selectTime"
               @select-day="forecastDay = $event"
+              @update:mode="mapMode = $event"
             />
           </div>
 

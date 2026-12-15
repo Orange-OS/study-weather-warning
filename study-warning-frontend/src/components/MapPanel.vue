@@ -15,7 +15,9 @@ const props = defineProps({
   stations: { type: Array, required: true },
   meta: { type: Object, required: true },
   /** 在地图上隐藏的站点 code（由「区县实况」列表的眼睛按钮控制） */
-  hiddenCodes: { type: Array, default: () => [] }
+  hiddenCodes: { type: Array, default: () => [] },
+  /** 外部模式控制：observed（实况）| forecast（预报），由底部时间轴切换按钮传入 */
+  extMode: { type: String, default: '' }
 })
 
 /**
@@ -271,6 +273,13 @@ const gridOn = computed(() => layerChecks.value.includes('grid'))
 
 // 色斑开关即模式开关：开 → 预报档位，关 → 实况档位
 watch(gridOn, (on) => emit('mode-change', on ? 'forecast' : 'observed'), { immediate: true })
+
+// 外部模式变更（底部时间轴切换按钮） → 同步色斑开关状态
+watch(() => props.extMode, (m) => {
+  if (!m) return
+  const wantGrid = m === 'forecast'
+  if (gridOn.value !== wantGrid) gridVisible.value = wantGrid
+})
 
 /** 格点色斑总开关（「格点要素」弹层里的快捷勾选，与叠加图层的 grid 项同步） */
 const gridVisible = computed({
@@ -736,7 +745,7 @@ onBeforeUnmount(() => {
 
         <div class="lp-h">格点色斑</div>
         <el-checkbox v-model="gridVisible" class="lp-solo">显示色斑</el-checkbox>
-        <div v-if="gridOn" class="lp-tip">底部时间轴：实况档位 + 预报档位两条</div>
+        <div v-if="gridOn" class="lp-tip">色斑开启时底部时间轴可切换为预报档位</div>
         <div class="lp-h lp-h-gap">格点要素</div>
         <el-radio-group v-model="gridField" class="lp-radios" :disabled="!gridOn">
           <el-radio v-for="f in GRID_FIELDS" :key="f.code" :value="f.code">{{ f.label }}</el-radio>
