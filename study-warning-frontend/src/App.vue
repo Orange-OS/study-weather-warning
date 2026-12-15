@@ -11,6 +11,7 @@ import RankPanel from './components/RankPanel.vue'
 import PipelinePanel from './components/PipelinePanel.vue'
 import { FORECAST, META, SERIES, STATIONS } from './data/mock'
 import { loadSnapshot } from './api/weather'
+import { loadGridTimes } from './api/grid'
 
 const stations = ref(STATIONS)
 const stationsByTime = ref({})
@@ -23,6 +24,12 @@ const forecast = ref(FORECAST)
 const meta = ref({ ...META, live: false })
 /** 在地图上隐藏的点位（code 列表） */
 const hiddenStations = ref([])
+/** 已入库的格点场次（倒序），用于在实况轴上标出色斑时次 */
+const gridTimes = ref([])
+/** 放大地图：地图占满中间一列（时间轴让位），头部与左右面板不动 */
+const mapMax = ref(false)
+/** 预报模式下选中的预报日（MM-DD） */
+const forecastDay = ref('')
 const ready = ref(false)
 const scale = ref(1)
 const stageWidth = ref(1920)
@@ -40,6 +47,11 @@ const viewTimeLabel = computed(() => {
 
 function selectTime(iso) {
   if (iso) selectedTime.value = iso
+}
+
+/** 预报轴默认停在第一条（今天） */
+function ensureForecastDay() {
+  if (!forecastDay.value) forecastDay.value = forecast.value[0]?.date || ''
 }
 
 function toggleStationVisibility(code) {
@@ -60,7 +72,12 @@ async function refresh() {
     if (snap.series?.length) series.value = snap.series
     if (snap.forecast?.length === 7) forecast.value = snap.forecast
     meta.value = { ...META, ...snap.meta }
+    ensureForecastDay()
   }
+  // 格点场次与实况是两条独立链路，各自拉取，失败不影响主画面
+  loadGridTimes('temperature_2m', 24).then((list) => {
+    if (list?.length) gridTimes.value = list
+  })
   if (!ready.value) ready.value = true
 }
 
@@ -108,7 +125,7 @@ onBeforeUnmount(() => {
     <div class="stage" :style="{ width: stageWidth + 'px', transform: `scale(${scale})` }">
       <div class="bg"></div>
 
-      <div class="screen">
+      <div class="screen" :class="{ 'map-full': mapMax }">
         <HeaderBar :meta="meta" :stations="viewStations" :live="!!meta.live" />
 
         <div class="body">
@@ -125,18 +142,28 @@ onBeforeUnmount(() => {
           </div>
 
           <div class="col mid">
-            <MapPanel v-if="ready" :stations="viewStations" :meta="meta" :hidden-codes="hiddenStations" />
+            <MapPanel
+              v-if="ready"
+              :stations="viewStations"
+              :meta="meta"
+              :hidden-codes="hiddenStations"
+              @max-change="mapMax = $event"
+            />
             <TimelineBar
               :series="series"
               :times="times"
               :selected-time="selectedTime"
               :meta="meta"
+              :forecast="forecast"
+              :selected-day="forecastDay"
+              :grid-times="gridTimes"
               @select="selectTime"
+              @select-day="forecastDay = $event"
             />
           </div>
 
           <div class="col right">
-            <ForecastPanel :forecast="forecast" />
+            <ForecastPanel :forecast="forecast" :active-date="forecastDay" />
             <RankPanel :stations="viewStations" />
             <PipelinePanel :meta="meta" :live="!!meta.live" />
           </div>

@@ -40,6 +40,7 @@ GET https://api.open-meteo.com/v1/forecast
 | `weather_current` | 天气实况快照 | `uk_loc_time (location_code, data_time)` |
 | `weather_daily` | 逐日预报 | `uk_loc_date (location_code, forecast_date)` |
 | `weather_grid` | **格点场（网格数据）** | `uk_var_time (variable, data_time)` |
+| `weather_grid_forecast` | **格点预报（网格预报数据）** | `uk_var_issue_valid (variable, issue_time, valid_time)` |
 
 建库建表脚本：[`src/main/resources/db/schema.sql`](src/main/resources/db/schema.sql)
 点位初始化脚本：[`src/main/resources/db/init-shijiazhuang.sql`](src/main/resources/db/init-shijiazhuang.sql)（石家庄市 21 个区县）
@@ -172,6 +173,95 @@ Open-Meteo 免费档有**每分钟请求上限**，且多点请求按坐标数�
 > 如果以后把 `step` 调小（点数翻几倍），批数会同步翻倍，记得把 `batch-interval-ms` 一起调大，
 > 或者干脆接受一轮跑三五分钟——反正每小时只跑一次。
 
+## 格点预报（weather_grid_forecast）
+
+`weather_grid` 那一节讲的是**实况场**（`current`，一个格点一个值）。预报场是另一张表、另一条链路：
+它多了「起报时次」和「有效时次」两个维度，表达的是「哪一轮预报说的未来某一刻」。
+
+两张表完全独立：表不同、要素不同、cron 不同、接口不同，任何一边出问题都不影响另一边。
+
+### 抓取方式：current → hourly
+
+同一个 endpoint，把参数换成 `hourly`，一个格点就从「一个值」变成「一条时间序列」：
+
+```
+GET /v1/forecast
+  ?latitude=37.435,37.435,...,38.763
+  &longitude=113.525,...,115.483
+  &hourly=temperature_2m,precipitation
+  &forecast_days=2              # → 每个格点 48 个逐时次
+  &timezone=Asia/Shanghai
+```
+
+抓取层与实况场共用（分批、下标对齐、429 退避、防重入），差别只在解析：响应里是
+`hourly.time[]` + `hourly.<要素>[]` 两条等长数组，按 `t` 配对即成「时次 → 该批各点的值」。
+
+### 两个时次怎么来的
+
+| 列 | 来源 | 说明 |
+|---|---|---|
+| `issue_time` | **自己打** | Open-Meteo 不返回真实模式跑批时间，取抓取开始时刻截断到分钟，同一轮的所有时次共用 |
+| `valid_time` | `hourly.time[t]` | 预报有效时刻 |
+| `lead_hours` | `round((valid - issue) / 1h)` | 预报时效；用四舍五入，否则「39 分钟之后」会被截成 0 |
+
+时次筛选两条规则（`ForecastGridSyncService.acceptTime`）：
+
+1. **只要未来时次**：`hourly` 会从当天 00:00 开始给，过去的那部分直接丢（实测一轮 48 个时次里丢掉 23 个）
+2. **按 `step-hours` 抽稀**：只保留整点小时能被它整除的档位，默认 3（逐 3 小时一档），
+   这样不同起报选出的档位是对齐的，前端做动画也不会跳档
+
+### 实测数据量（首轮线上）
+
+```
+预报抓取完成：2 要素，1120 点，48 个时次，有效格点 53760 个次，失败 0/12 批，耗时 240618ms
+本轮结束：2 要素 / 16 行 / 8 个未来时次（跳过过去的 23 个）
+```
+
+- 48 时次 × 1120 点 × 2 要素 = 53,760 个数值全拿到
+- 入库只有 **16 行**（2 要素 × 8 个未来时次），每行 ~4.4KB ≈ 70KB/轮
+- 频率是每 6 小时一轮（跟随跑批），一天 4 轮 ≈ 280KB/天，`retention-days` 默认 2
+
+> 一轮要 4 分钟，比实况场（2 分钟）慢一倍：`hourly` 的响应体大一个量级，每批请求更慢。
+> 这也是为什么给它单独配 `read-timeout: 40000`，而不是复用实况场的 20s。
+
+### 接口
+
+| 接口 | 说明 |
+|---|---|
+| `GET /api/weather/grid/forecast?variable=temperature_2m` | 最新起报下**最早一个未来时次**；无数据 404 |
+| `GET /api/weather/grid/forecast?variable=temperature_2m&time=2026-12-15T09:00` | 指定有效时次（并列时取最新起报） |
+| `GET /api/weather/grid/forecast/times?variable=temperature_2m&limit=24` | 未来有效时次列表（升序，给时间轴/动画用） |
+
+返回体在实况场的基础上多了三个字段，其余（`nx/ny/bbox/values`）完全一致，
+所以前端可以直接复用同一套 `GridOverlay` 渲染：
+
+```json
+{
+  "variable": "temperature_2m", "unit": "℃",
+  "issueTime": "2026-12-14T23:21", "validTime": "2026-12-15T09:00", "leadHours": 9,
+  "nx": 40, "ny": 28, "validCount": 1120, "values": ["…1120 个数字"] 
+}
+```
+
+### 配置
+
+挂在 `weather.grid.forecast.*` 下（与实况场共用网格范围、格距与 bounds，其余独立）：
+
+```yaml
+weather:
+  grid:
+    forecast:
+      enabled: true
+      variables: [temperature_2m, precipitation]   # 先只做两个，6 个要素行数翻三倍
+      forecast-days: 2          # 48 个逐时次
+      step-hours: 3             # 抽稀到逐 3 小时
+      chunk-size: 100           # 每轮 12 批
+      read-timeout: 40000       # hourly 响应大，单独放宽
+      batch-interval-ms: 7000   # 同样为避开每分钟限流
+      cron: "0 20 3,9,15,21 * * ?"   # 跟随跑批，避开实况的第 5 分
+      retention-days: 2
+```
+
 ## 配置
 
 [`application.yml`](src/main/resources/application.yml) 只保留接口与调度参数，点位在数据库里：
@@ -201,6 +291,13 @@ weather:
     retention-days: 3
     run-on-startup: false     # 12 批请求会拖慢启动，默认关
     startup-delay-ms: 90000   # 打开上一项时先等 90s，让点位启动同步先跑完
+    forecast:                 # 格点预报，见「格点预报」一节
+      enabled: true
+      variables: [temperature_2m, precipitation]
+      forecast-days: 2        # 48 个逐时次
+      step-hours: 3           # 抽稀到逐 3 小时
+      cron: "0 20 3,9,15,21 * * ?"
+      retention-days: 2
 ```
 
 实况与预报是两条独立任务：上游 `current` 为 15 分钟一档，`daily` 每天仅 4 次跑批，频率差一个数量级，
@@ -248,6 +345,8 @@ powershell -ExecutionPolicy Bypass -File .\deploy\release.ps1
 | `GET /api/weather/grid?variable=temperature_2m` | 最新一场格点数据（无数据 404） |
 | `GET /api/weather/grid/times?variable=temperature_2m&limit=12` | 格点可用时次 |
 | `GET /api/weather/grid/fields` | 支持的格点要素清单 |
+| `GET /api/weather/grid/forecast?variable=temperature_2m` | 格点预报：最新起报下最早的未来时次 |
+| `GET /api/weather/grid/forecast/times?variable=temperature_2m&limit=24` | 格点预报的未来有效时次 |
 
 ## 代码结构
 
@@ -265,16 +364,20 @@ com.example.weatherwarning
 ├── model/GridSpec             网格定义（范围 + 格距 → nx/ny/下标/坐标，纯计算）
 ├── model/GridSample           单个格点的抓取结果
 ├── model/GridStats            场统计（min/max/avg/有效点数）
-├── entity/ mapper/             MP 实体与 Mapper（location / current / daily / grid，含 upsert 自定义 SQL）
+├── entity/ mapper/             MP 实体与 Mapper（location / current / daily / grid / grid_forecast）
 ├── service/WeatherLocationService  从 weather_location 表读取启用点位
 ├── service/WeatherDataWriter   单地点独立事务（REQUIRES_NEW）
 ├── service/WeatherSyncService  遍历数据库点位编排，单地点失败不中断整轮
 ├── service/GridSyncService     格点编排：生成网格 → 抓取 → 展开成场 → 统计 → 写库 → 清理
 ├── service/GridQueryService    格点只读查询（最新场 / 时次 / 要素）
+├── service/ForecastGridSyncService   格点预报编排：时次筛选 → 展开成场 → 起报/时效 → 写库
+├── service/ForecastGridQueryService  格点预报只读查询（最早未来时次 / 指定时次 / 时次列表）
 ├── task/WeatherSyncTask        @Scheduled 定时任务（syncCurrent 15 分钟 / syncForecast 4 次每日）
 ├── task/GridSyncTask           @Scheduled 格点任务（默认每小时第 5 分）
+├── task/ForecastGridSyncTask   @Scheduled 格点预报任务（默认 03/09/15/21 点的 20 分）
 ├── runner/StartupSyncRunner    启动即跑一次（可关闭）
 ├── runner/GridStartupRunner    启动即采一轮格点（默认关闭）
+├── runner/ForecastGridStartupRunner 启动即采一轮格点预报（默认关闭）
 └── controller/                只读查询接口（WeatherController / GridController）
 ```
 
@@ -308,4 +411,5 @@ mvn test
 - `WeatherConverterTest`：用真实响应 fixture `src/test/resources/open-meteo-sample.json` 验证字段解析、数组不等长截断、缺失节点异常
 - `GridSpecTest`：网格尺寸/边界/下标可逆、非法参数拦截、场统计忽略缺测
 - `GridSyncServiceTest`：mock 掉 HTTP 与 Mapper，验证「点 → 场 → 统计 → 每要素一行」「全缺测不写库」「未知要素只告警」
+- `ForecastGridSyncServiceTest`：时次筛选（未来 + 抽稀）、每要素每时次一行、时效计算、全缺测不写库、开关关闭不请求上游
 - `WeatherSyncIT`：真实联网 + 真实入库，默认 `@Disabled`，需要时手动开启

@@ -113,3 +113,35 @@ CREATE TABLE IF NOT EXISTS `weather_grid` (
 -- 已有库升级（schema.sql 整体重跑即可，本表 IF NOT EXISTS 不会动老数据）：
 --   CREATE TABLE ... weather_grid ...  见上；或直接执行本文件。
 
+-- ------------------------------------------------------------
+-- 格点预报（网格预报数据）
+-- 与 weather_grid 完全独立：那边一笔是「实况场」，这边一笔是「某个起报时次的预报场」。
+-- 一行 = 一个要素 × 一个起报时次 × 一个预报有效时次，值仍是行优先一维 JSON 数组。
+-- ------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `weather_grid_forecast` (
+    `id`          BIGINT        NOT NULL AUTO_INCREMENT COMMENT '主键',
+    `variable`    VARCHAR(32)   NOT NULL COMMENT '要素（Open-Meteo 字段名）',
+    `label`       VARCHAR(32)            DEFAULT NULL COMMENT '要素中文名',
+    `unit`        VARCHAR(16)            DEFAULT NULL COMMENT '单位',
+    `issue_time`  DATETIME      NOT NULL COMMENT '起报时刻（上游不返回，取抓取时刻对齐到档）',
+    `valid_time`  DATETIME      NOT NULL COMMENT '预报有效时刻（hourly.time[t]）',
+    `lead_hours`  INT           NOT NULL COMMENT '预报时效 = valid_time - issue_time（小时）',
+    `min_lon`     DECIMAL(9,4)  NOT NULL COMMENT '西边界经度',
+    `min_lat`     DECIMAL(9,4)  NOT NULL COMMENT '南边界纬度',
+    `max_lon`     DECIMAL(9,4)  NOT NULL COMMENT '东边界经度',
+    `max_lat`     DECIMAL(9,4)  NOT NULL COMMENT '北边界纬度',
+    `nx`          INT           NOT NULL COMMENT '经向格点数',
+    `ny`          INT           NOT NULL COMMENT '纬向格点数',
+    `dx`          DECIMAL(9,6)  NOT NULL COMMENT '实际经向格距（度）',
+    `dy`          DECIMAL(9,6)  NOT NULL COMMENT '实际纬向格距（度）',
+    `grid_data`   LONGTEXT               DEFAULT NULL COMMENT '要素值 JSON 数组（行优先，缺测 null）',
+    `min_value`   DECIMAL(10,3)          DEFAULT NULL COMMENT '场次最小值',
+    `max_value`   DECIMAL(10,3)          DEFAULT NULL COMMENT '场次最大值',
+    `avg_value`   DECIMAL(10,3)          DEFAULT NULL COMMENT '场次平均值',
+    `valid_count` INT                    DEFAULT NULL COMMENT '有效格点数',
+    `create_time` DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '入库时间',
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uk_var_issue_valid` (`variable`, `issue_time`, `valid_time`),
+    KEY `idx_issue` (`issue_time`),
+    KEY `idx_valid` (`valid_time`)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT '格点预报（网格预报数据）';

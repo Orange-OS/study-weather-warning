@@ -18,18 +18,21 @@ Open-Meteo /v1/forecast
         ├─ WeatherSyncTask
         │    ├─ 实况：每 15 分钟（cron 0 0/15 * * * ?）
         │    └─ 预报：每天 4 次（cron 0 40 4,10,16,22 * * * ?）
-        └─ GridSyncTask
-             └─ 格点场：每小时第 5 分（多坐标批量，40×28 = 1120 点）
+        ├─ GridSyncTask
+        │    └─ 格点实况场：每小时第 5 分（多坐标批量，1120 点 × 6 要素）
+        └─ ForecastGridSyncTask
+             └─ 格点预报场：每天 4 次（1120 点 × 48 时次 → 逐 3 小时入库）
         ▼
 MySQL  weather_warning
         ├─ weather_location   点位配置（21 个石家庄区县，数据库驱动）
         ├─ weather_current    实况快照，按 (location_code, data_time) 幂等
         ├─ weather_daily      逐日预报，按 (location_code, forecast_date) 幂等
-        └─ weather_grid       格点场（每 5km 一个值），按 (variable, data_time) 幂等
+        ├─ weather_grid       格点实况场（每 5km 一个值），按 (variable, data_time) 幂等
+        └─ weather_grid_forecast  格点预报场，按 (variable, issue_time, valid_time) 幂等
         │
-        │  GET /api/weather/{locations,current,daily} + /api/weather/grid
+        │  GET /api/weather/{locations,current,daily} + /api/weather/grid + /api/weather/grid/forecast
         ▼
-study-warning-frontend  大屏（MapLibre 地图 + 实况/预报面板 + 格点色斑）
+study-warning-frontend  大屏（MapLibre 地图 + 实况/预报面板 + 格点色斑；预报色斑接口已就绪，前端待接）
 ```
 
 格点场走的是另一条定时任务（默认每小时第 5 分）：Open-Meteo 多坐标批量请求 → 1120 个格点 →

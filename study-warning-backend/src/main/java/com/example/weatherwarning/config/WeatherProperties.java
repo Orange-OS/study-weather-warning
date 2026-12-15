@@ -125,6 +125,9 @@ public class WeatherProperties {
         /** run-on-startup 打开时，启动后延迟多久再采（毫秒），给点位启动同步让出限流窗口 */
         private long startupDelayMs = 90000;
 
+        /** 格点预报：独立一张表、独立一条 cron，不影响上面的实况格点 */
+        private Forecast forecast = new Forecast();
+
         @Data
         public static class Bounds {
             /** 西边界经度 */
@@ -135,6 +138,66 @@ public class WeatherProperties {
             private double maxLon = 115.483;
             /** 北边界纬度 */
             private double maxLat = 38.763;
+        }
+
+        /**
+         * 格点预报配置（weather.grid.forecast.*）。
+         * <p>与实况格点共用网格范围与格距，但要素、时次、频率完全独立——
+         * 预报要一次拿「多个未来时次」，请求量与存储量都比实况大一截。</p>
+         */
+        @Data
+        public static class Forecast {
+            /** 是否启用格点预报采集 */
+            private boolean enabled = true;
+
+            /** 预报要素，先只做气温与降水（6 个要素会让行数翻三倍） */
+            private List<String> variables = new ArrayList<>(Arrays.asList(
+                    "temperature_2m", "precipitation"));
+
+            /** 预报天数：2 → 48 个逐时次 */
+            private int forecastDays = 2;
+
+            /** 时次抽稀：只保留小时能被它整除的时次，3 表示逐 3 小时一档 */
+            private int stepHours = 3;
+
+            /** 单批坐标数 */
+            private int chunkSize = 100;
+
+            /** 连接超时（毫秒） */
+            private int connectTimeout = 5000;
+
+            /** 读取超时（毫秒）。hourly 多时次响应比 current 大好几倍，单独放宽 */
+            private int readTimeout = 40000;
+
+            /** 单批最大尝试次数（含首次） */
+            private int maxRetry = 3;
+
+            /** 批间间隔（毫秒），同样为了避开上游每分钟限流 */
+            private int batchIntervalMs = 7000;
+
+            /** 触发 429 后等待多久再重试（毫秒） */
+            private int rateLimitWaitMs = 61000;
+
+            /** 一轮里最多因限流等待几次 */
+            private int rateLimitRetry = 2;
+
+            /** 指定模式；留空 = best_match */
+            private String model = "";
+
+            /** 请求时区，决定 hourly.time 的口径（本地时间） */
+            private String zone = "Asia/Shanghai";
+
+            /** 采集 cron：跟随模式跑批（约 03/09/15/21 UTC 出数），北京时间取跑批后 20 分 */
+            private String cron = "0 20 3,9,15,21 * * ?";
+
+            /** 历史起报保留天数 */
+            private int retentionDays = 2;
+
+            /** 启动是否采一轮（默认关） */
+            private boolean runOnStartup = false;
+
+            /** run-on-startup 打开时，启动后延迟多久再采（毫秒） */
+            private long startupDelayMs = 180000;
         }
     }
 }

@@ -24,6 +24,15 @@ public class GridView {
     /** 场次时间，如 2026-12-14T21:00 */
     private String dataTime;
 
+    /** 起报时刻，仅格点预报有值，如 2026-12-14T23:20 */
+    private String issueTime;
+
+    /** 预报有效时刻，仅格点预报有值，如 2026-12-15T06:00 */
+    private String validTime;
+
+    /** 预报时效（小时），仅格点预报有值 */
+    private Integer leadHours;
+
     private double minLon;
     private double minLat;
     private double maxLon;

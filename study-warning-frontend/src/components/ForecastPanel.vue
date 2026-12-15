@@ -3,7 +3,9 @@ import { computed } from 'vue'
 import WeatherIcon from './WeatherIcon.vue'
 
 const props = defineProps({
-  forecast: { type: Array, required: true }
+  forecast: { type: Array, required: true },
+  /** 当前在时间轴上选中的预报日（MM-DD），用于高亮对应列 */
+  activeDate: { type: String, default: '' }
 })
 
 const all = computed(() => props.forecast.flatMap((f) => [f.hi, f.lo]))
@@ -24,7 +26,12 @@ const barHeight = (f) => Math.max(8, ((f.hi - f.lo) / span.value) * 100)
       <span class="tail">长安区代表站</span>
     </div>
     <div class="fc">
-      <div v-for="(f, i) in forecast" :key="f.date" class="fcd" :class="{ today: i === 0 }">
+      <div
+        v-for="(f, i) in forecast"
+        :key="f.date"
+        class="fcd"
+        :class="{ today: i === 0, active: activeDate && f.date === activeDate }"
+      >
         <div class="dw">{{ f.week }}</div>
         <div class="dd num">{{ f.date }}</div>
         <div class="ic"><WeatherIcon :type="f.wx" :size="24" /></div>

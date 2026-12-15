@@ -1,7 +1,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import maplibregl from 'maplibre-gl'
-import { Grid, FullScreen } from '@element-plus/icons-vue'
+import { Grid, FullScreen, Picture, Histogram, RefreshLeft, Location, Expand, Fold } from '@element-plus/icons-vue'
 import WeatherIcon from './WeatherIcon.vue'
 import DistrictForecastDialog from './DistrictForecastDialog.vue'
 import GridLegend from './GridLegend.vue'
@@ -17,6 +17,12 @@ const props = defineProps({
   /** 在地图上隐藏的站点 code（由「区县实况」列表的眼睛按钮控制） */
   hiddenCodes: { type: Array, default: () => [] }
 })
+
+/**
+ * 地图展示模式上报：色斑开启 = 看的是格点预报场，底部时间轴相应切成预报档位。
+ * 取值 'forecast' | 'observed'。
+ */
+const emit = defineEmits(['mode-change', 'max-change'])
 
 /** 矢量瓦片根地址：由 nginx 反代到 martin，形如 http://host/tiles/ */
 const TILE_BASE = new URL('tiles/', window.location.href).href
@@ -64,18 +70,58 @@ const BASEMAPS = {
 
 // 默认卫星影像（暗灰、浅灰可在图层面板里切换）
 const basemapKey = ref('imagery')
-const panelOpen = ref(false)
 
-/** 叠加图层开关（el-checkbox-group 绑定数组） */
-const layerChecks = ref(['grid', 'fill', 'border', 'stations'])
+/**
+ * 右侧竖排操作栏：原来所有操作都塞在「图层控制」一个按钮的弹层里，
+ * 现在拆成 底图样式 / 叠加图层 / 格点要素 / 复位视野 四个独立按钮，各开各的弹层。
+ */
+const basemapOpen = ref(false)
+const layerOpen = ref(false)
+const fieldOpen = ref(false)
+
+// 同时只允许一个弹层展开
+watch(basemapOpen, (v) => {
+  if (v) {
+    layerOpen.value = false
+    fieldOpen.value = false
+  }
+})
+watch(layerOpen, (v) => {
+  if (v) {
+    basemapOpen.value = false
+    fieldOpen.value = false
+  }
+})
+watch(fieldOpen, (v) => {
+  if (v) {
+    basemapOpen.value = false
+    layerOpen.value = false
+  }
+})
+
+/** 叠加图层开关（el-checkbox-group 绑定数组）；点位开关已独立成按钮，不在这里 */
+const layerChecks = ref(['grid', 'fill', 'border'])
 
 const layerOptions = [
   { key: 'grid', label: '格点色斑' },
   { key: 'fill', label: '区县气温' },
   { key: 'border', label: '区县边界' },
-  { key: 'stations', label: '监测点位' },
   { key: 'city', label: '市界轮廓' }
 ]
+
+/** 监测点位总开关：从「叠加图层」弹层里移出来，做成竖排栏上的独立按钮 */
+const stationsOn = ref(true)
+
+/** 实际可见点位数 = 全部点位 - 「区县实况」列表里被单点隐藏的 */
+const visibleStationCount = computed(
+  () => props.stations.length - (props.hiddenCodes?.length || 0)
+)
+
+const stationsTitle = computed(() =>
+  stationsOn.value
+    ? `监测点位：已显示 ${visibleStationCount.value} 站（点击隐藏）`
+    : `监测点位：已隐藏（点击显示 ${visibleStationCount.value} 站）`
+)
 
 /**
  * 石家庄市域 bbox（22 个区县并集的范围）。
@@ -105,16 +151,53 @@ const forecastTarget = ref(null)
 const expanded = ref(false)
 
 function toggleExpand() {
+  // 放大态下点「全屏」视为退出放大，避免出现「点了没反应」
+  if (maxed.value) {
+    toggleMax()
+    return
+  }
   expanded.value = !expanded.value
   // 容器尺寸变化后必须让 MapLibre 重新测量画布；再按新尺寸把市域重新铺满
+  afterContainerResize()
+}
+
+/**
+ * 容器尺寸变化后的统一收尾：重测画布 → 重新取景 → 作废格点遮罩并重绘。
+ * 只 resize 不重绘制的话，格点色斑会保留「无遮罩矩形」的旧图。
+ */
+function afterContainerResize() {
   nextTick(() => {
     requestAnimationFrame(() => {
       const m = map.value
       if (!m) return
       m.resize()
       fitToCity(m)
+      gridOverlay?.invalidateClip()
+      // 新视口会补拉一批瓦片，装载完成后 idle 会再补一次遮罩
+      setTimeout(() => {
+        gridOverlay?.invalidateClip()
+        m.triggerRepaint()
+      }, 600)
     })
   })
+}
+
+/**
+ * 放大地图：只把地图撑满中间这一列（占掉下方时间轴那 94px），
+ * 头部、左侧面板、右侧面板全部原样不动 —— 布局由 App 调整，这里只上报状态。
+ */
+const maxed = ref(false)
+
+function toggleMax() {
+  // 全屏背景态与「铺满主区域」互斥，避免两套定位打架
+  if (!maxed.value && expanded.value) expanded.value = false
+  maxed.value = !maxed.value
+  emit('max-change', maxed.value)
+  afterContainerResize()
+}
+
+function onKeydown(e) {
+  if (e.key === 'Escape' && maxed.value) toggleMax()
 }
 
 const legend = computed(() => {
@@ -208,6 +291,21 @@ const gridError = ref('')
 let gridOverlay = null
 
 const gridOn = computed(() => layerChecks.value.includes('grid'))
+
+// 色斑开关即模式开关：开 → 预报档位，关 → 实况档位
+watch(gridOn, (on) => emit('mode-change', on ? 'forecast' : 'observed'), { immediate: true })
+
+/** 格点色斑总开关（「格点要素」弹层里的快捷勾选，与叠加图层的 grid 项同步） */
+const gridVisible = computed({
+  get: () => layerChecks.value.includes('grid'),
+  set: (v) => {
+    const picked = new Set(layerChecks.value)
+    if (v) picked.add('grid')
+    else picked.delete('grid')
+    // 按 layerOptions 的顺序回写，避免数组顺序抖动
+    layerChecks.value = layerOptions.map((o) => o.key).filter((k) => picked.has(k))
+  }
+})
 const gridFieldLabel = computed(
   () => GRID_FIELDS.find((f) => f.code === gridField.value)?.label || gridField.value
 )
@@ -273,6 +371,15 @@ function fitToCity(m, padding = { top: 72, bottom: 68, left: 66, right: 66 }, ma
   const fitted = m.getZoom()
   m.jumpTo({ zoom: Math.min(maxZoom, Math.max(5, fitted + ZOOM_BIAS)) })
 }
+
+/** 复位视野：把市域重新铺满可视区（等同首屏取景），并清掉旋转/俯仰 */
+function resetView() {
+  const m = map.value
+  if (!m) return
+  m.easeTo({ bearing: 0, pitch: 0, duration: 0 })
+  fitToCity(m)
+}
+
 function addDistrictLayers(m) {
   m.addSource('districts', {
     type: 'vector',
@@ -352,9 +459,9 @@ function applyLayerState() {
   syncMarkerVisibility()
 }
 
-/** 点位显隐 = 图层总开关 + 单站点隐藏列表 */
+/** 点位显隐 = 独立总开关 + 单站点隐藏列表 */
 function syncMarkerVisibility() {
-  const master = layerChecks.value.includes('stations')
+  const master = stationsOn.value
   const hidden = new Set(props.hiddenCodes || [])
   markerEls.forEach((el, code) => {
     el.style.display = master && !hidden.has(code) ? '' : 'none'
@@ -364,6 +471,8 @@ function syncMarkerVisibility() {
 watch(layerChecks, applyLayerState, { deep: true })
 
 watch(() => props.hiddenCodes, syncMarkerVisibility, { deep: true })
+
+watch(stationsOn, syncMarkerVisibility)
 
 /** 时间轴/下拉切换档位后，点位数值、区县填色、选中卡都要跟着换 */
 watch(
@@ -545,11 +654,15 @@ onMounted(() => {
   // 运维/排障句柄
   window.__meteoMap = map.value
 
+  // 沉浸模式下按 Esc 退出
+  window.addEventListener('keydown', onKeydown)
+
   loadGridField()
 })
 
 onBeforeUnmount(() => {
   alive = false
+  window.removeEventListener('keydown', onKeydown)
   cancelAnimationFrame(resizeRaf)
   resizeObserver?.disconnect()
   gridOverlay?.remove()
@@ -560,7 +673,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="mapwrap" :class="{ 'is-full': expanded }">
+  <div class="mapwrap" :class="{ 'is-full': expanded, 'is-max': maxed }">
     <div id="map" ref="mapEl"></div>
     <div class="map-grid"></div>
     <div class="map-veil"></div>
@@ -574,35 +687,6 @@ onBeforeUnmount(() => {
     </div>
 
     <div class="map-tools" @click.stop>
-      <el-popover
-        v-model:visible="panelOpen"
-        placement="bottom-end"
-        :width="210"
-        trigger="click"
-        popper-class="map-layer-pop"
-      >
-        <template #reference>
-          <el-button class="map-tool" :class="{ 'is-on': panelOpen }" circle :title="'图层控制'">
-            <el-icon><Grid /></el-icon>
-          </el-button>
-        </template>
-
-        <div class="lp-h">底图样式</div>
-        <el-radio-group v-model="basemapKey" class="lp-radios" @change="setBasemap">
-          <el-radio v-for="(cfg, key) in BASEMAPS" :key="key" :value="key">{{ cfg.label }}</el-radio>
-        </el-radio-group>
-
-        <div class="lp-h lp-h-gap">叠加图层</div>
-        <el-checkbox-group v-model="layerChecks" class="lp-checks">
-          <el-checkbox v-for="opt in layerOptions" :key="opt.key" :value="opt.key">{{ opt.label }}</el-checkbox>
-        </el-checkbox-group>
-
-        <div class="lp-h lp-h-gap">格点要素</div>
-        <el-radio-group v-model="gridField" class="lp-radios">
-          <el-radio v-for="f in GRID_FIELDS" :key="f.code" :value="f.code">{{ f.label }}</el-radio>
-        </el-radio-group>
-      </el-popover>
-
       <el-button
         class="map-tool"
         :class="{ 'is-on': expanded }"
@@ -611,6 +695,109 @@ onBeforeUnmount(() => {
         @click="toggleExpand"
       >
         <el-icon><FullScreen /></el-icon>
+      </el-button>
+    </div>
+
+    <!-- 右侧竖排操作栏：底图 / 图层 / 格点 / 复位，各自独立 -->
+    <div class="map-rail" @click.stop>
+      <el-popover
+        v-model:visible="basemapOpen"
+        placement="left"
+        :width="186"
+        trigger="click"
+        popper-class="map-layer-pop"
+      >
+        <template #reference>
+          <el-button
+            class="map-tool"
+            :class="{ 'is-on': basemapOpen }"
+            circle
+            :title="`底图样式：${BASEMAPS[basemapKey].label}`"
+          >
+            <el-icon><Picture /></el-icon>
+          </el-button>
+        </template>
+
+        <div class="lp-h">底图样式</div>
+        <el-radio-group v-model="basemapKey" class="lp-radios" @change="setBasemap">
+          <el-radio v-for="(cfg, key) in BASEMAPS" :key="key" :value="key">{{ cfg.label }}</el-radio>
+        </el-radio-group>
+      </el-popover>
+
+      <el-popover
+        v-model:visible="layerOpen"
+        placement="left"
+        :width="186"
+        trigger="click"
+        popper-class="map-layer-pop"
+      >
+        <template #reference>
+          <el-button class="map-tool" :class="{ 'is-on': layerOpen }" circle title="叠加图层">
+            <el-icon><Grid /></el-icon>
+          </el-button>
+        </template>
+
+        <div class="lp-h">叠加图层</div>
+        <el-checkbox-group v-model="layerChecks" class="lp-checks">
+          <el-checkbox v-for="opt in layerOptions" :key="opt.key" :value="opt.key">{{ opt.label }}</el-checkbox>
+        </el-checkbox-group>
+      </el-popover>
+
+      <el-popover
+        v-model:visible="fieldOpen"
+        placement="left"
+        :width="186"
+        trigger="click"
+        popper-class="map-layer-pop"
+      >
+        <template #reference>
+          <el-button
+            class="map-tool"
+            :class="{ 'is-on': fieldOpen, 'is-dim': !gridOn }"
+            circle
+            :title="`格点要素：${gridOn ? gridFieldLabel : '色斑已关闭'}`"
+          >
+            <el-icon><Histogram /></el-icon>
+          </el-button>
+        </template>
+
+        <div class="lp-h">格点色斑</div>
+        <el-checkbox v-model="gridVisible" class="lp-solo">显示色斑</el-checkbox>
+        <div v-if="gridOn" class="lp-tip">底部时间轴：实况档位 + 预报档位两条</div>
+        <div class="lp-h lp-h-gap">格点要素</div>
+        <el-radio-group v-model="gridField" class="lp-radios" :disabled="!gridOn">
+          <el-radio v-for="f in GRID_FIELDS" :key="f.code" :value="f.code">{{ f.label }}</el-radio>
+        </el-radio-group>
+        <div v-if="!gridOn" class="lp-tip">先勾选「显示色斑」再选要素</div>
+      </el-popover>
+
+      <el-button
+        class="map-tool"
+        :class="{ 'is-on': stationsOn, 'is-dim': !stationsOn }"
+        circle
+        :title="stationsTitle"
+        @click="stationsOn = !stationsOn"
+      >
+        <el-icon><Location /></el-icon>
+      </el-button>
+
+      <span class="rail-sep"></span>
+
+      <el-button
+        class="map-tool"
+        :class="{ 'is-on': maxed }"
+        circle
+        :title="maxed ? '还原地图（Esc）' : '放大地图：铺满中间一列（左右面板不动）'"
+        @click="toggleMax"
+      >
+        <el-icon>
+          <Fold v-if="maxed" />
+          <Expand v-else />
+        </el-icon>
+      </el-button>
+
+      <el-button class="map-tool" circle title="复位视野（市域铺满）" @click="resetView">
+        <el-icon><RefreshLeft /></el-icon>
       </el-button>
     </div>
 

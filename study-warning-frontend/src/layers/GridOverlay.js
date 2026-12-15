@@ -92,7 +92,28 @@ export default class GridOverlay {
   refreshClip() {
     if (!this.payload || this.clipTry >= 3) return
     if (this.clipCache && this.clipCache.count >= 15) return
+    // 区县矢量还在装载时不要重绘：否则会把「没有遮罩的一整块矩形」烤进 image source
+    if (!this.districtLoaded()) return
     this.schedule()
+  }
+
+  /**
+   * 容器尺寸变化（全屏 / 沉浸）之后调用：作废遮罩缓存并重新排队渲染。
+   * 视口变大时又会新拉一批区县瓦片，几何到位后 idle 事件会再补一次。
+   */
+  invalidateClip() {
+    this.clipCache = null
+    this.clipTry = 0
+    if (this.payload) this.schedule()
+  }
+
+  /** 区县矢量源是否已经装载完成（未装载时 querySourceFeatures 会返回空，不能据此判定失败） */
+  districtLoaded() {
+    try {
+      return this.map.isSourceLoaded(this.districtSource)
+    } catch (e) {
+      return false
+    }
   }
 
   remove() {
@@ -222,8 +243,8 @@ export default class GridOverlay {
     if (this.clipCache && this.clipCache.key === key) {
       return this.clipCache.path
     }
-    this.clipTry++
     if (!this.map.getSource(this.districtSource)) return null
+    const sourceReady = this.districtLoaded()
 
     let features = []
     try {
@@ -233,7 +254,11 @@ export default class GridOverlay {
     } catch (e) {
       return null
     }
-    if (!features.length) return null
+    if (!features.length) {
+      // 只有在「源已装载完却仍无要素」时才算一次失败，避免启动/缩放瞬间把重试次数用光
+      if (sourceReady) this.clipTry++
+      return null
+    }
 
     const spanLon = p.maxLon - p.minLon
     const spanLat = p.maxLat - p.minLat
