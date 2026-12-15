@@ -5,18 +5,20 @@ const props = defineProps({
   series: { type: Array, required: true },
   /** 全部可选档位（ISO 字符串，倒序） */
   times: { type: Array, default: () => [] },
-  /** 当前选中档位 */
+  /** 当前选中档位（实况） */
   selectedTime: { type: String, default: '' },
   meta: { type: Object, required: true },
-  /** 七日预报（第二条时间轴的档位） */
+  /** 七日预报（预报档位时间轴的档位） */
   forecast: { type: Array, default: () => [] },
   /** 选中的预报日（MM-DD） */
   selectedDay: { type: String, default: '' },
   /** 格点场次（ISO 字符串，倒序），用于在实况轴上标出最近一场色斑的时次 */
-  gridTimes: { type: Array, default: () => [] }
+  gridTimes: { type: Array, default: () => [] },
+  /** 当前展示模式：observed = 实况档位，forecast = 预报档位（与色斑开关联动） */
+  mode: { type: String, default: 'observed' }
 })
 
-const emit = defineEmits(['select', 'select-day', 'select-grid'])
+const emit = defineEmits(['select', 'select-day', 'update:mode'])
 
 /** 实况轴：最近 24 档（约 6 小时），超出可视宽度时横向滚动 */
 const items = computed(() => props.series.slice(-24))
@@ -27,7 +29,7 @@ const days = computed(() => props.forecast || [])
 const liveScroller = ref(null)
 const fcScroller = ref(null)
 
-/** 选中档的 HH:mm，用于高亮 */
+/** 实况选中档的 HH:mm，用于高亮 */
 const activeTm = computed(() => {
   const t = props.selectedTime || props.times?.[0] || ''
   return t ? String(t).slice(11, 16) : ''
@@ -91,6 +93,11 @@ function pickDay(day) {
   if (day.date !== activeDay.value) emit('select-day', day.date)
 }
 
+function switchMode(m) {
+  if (props.mode === m) return
+  emit('update:mode', m)
+}
+
 /** 滚到最右，让最新档默认可见 */
 function scrollToLatest() {
   ;[liveScroller.value, fcScroller.value].forEach((el) => {
@@ -107,69 +114,79 @@ watch(() => props.forecast.length, () => nextTick(scrollToLatest))
 
 <template>
   <div class="panel">
-    <div class="tl-rows">
-      <!-- ① 实况轴：15 分钟一档，点选后点位/区县填色跟着回看 -->
-      <div class="timeline">
-        <div class="tl-label">
-          实况档位<b>{{ activeTm || '--:--' }}</b>
-        </div>
+    <!-- 模式切换标签 -->
+    <div class="tl-mode-bar">
+      <button
+        class="tl-mode-btn"
+        :class="{ active: mode === 'observed' }"
+        @click="switchMode('observed')"
+      >实况</button>
+      <button
+        class="tl-mode-btn"
+        :class="{ active: mode === 'forecast' }"
+        @click="switchMode('forecast')"
+      >预报</button>
+    </div>
 
-        <div ref="liveScroller" class="tl-items">
-          <div class="tl-track">
-            <div
-              v-for="(s, i) in items"
-              :key="s.tm"
-              class="tl clickable"
-              :class="{
-                now: s.tm === activeTm,
-                latest: i === items.length - 1,
-                'grid-anchor': s.tm === latestGridTime
-              }"
-              :title="`查看 ${s.tm} 档实况`"
-              @click="pick(s)"
-            >
-              <span class="b"></span>
-              <span class="tm num">{{ s.tm }}</span>
-              <span class="vv num">{{ s.avg.toFixed(2) }}</span>
-            </div>
+    <!-- 实况档位时间轴 -->
+    <div v-show="mode === 'observed'" class="timeline">
+      <div class="tl-label">
+        实况档位<b>{{ activeTm || '--:--' }}</b>
+      </div>
+
+      <div ref="liveScroller" class="tl-items">
+        <div class="tl-track">
+          <div
+            v-for="(s, i) in items"
+            :key="s.tm"
+            class="tl clickable"
+            :class="{
+              now: s.tm === activeTm,
+              latest: i === items.length - 1,
+              'grid-anchor': s.tm === latestGridTime
+            }"
+            :title="`查看 ${s.tm} 档实况`"
+            @click="pick(s)"
+          >
+            <span class="b"></span>
+            <span class="tm num">{{ s.tm }}</span>
+            <span class="vv num">{{ s.avg.toFixed(2) }}</span>
           </div>
-        </div>
-
-        <div class="tl-next">
-          下一轮采集<b>{{ meta.nextRun }}</b><br />间隔 15 分钟
         </div>
       </div>
 
-      <div class="tl-split"></div>
+      <div class="tl-next">
+        下一轮采集<b>{{ meta.nextRun }}</b><br />间隔 15 分钟
+      </div>
+    </div>
 
-      <!-- ② 预报轴：逐日 7 档，点选后联动右侧七日预报 -->
-      <div class="timeline">
-        <div class="tl-label">
-          预报档位<b>{{ dayLabel }}</b>
-        </div>
+    <!-- 预报档位时间轴 -->
+    <div v-show="mode === 'forecast'" class="timeline">
+      <div class="tl-label">
+        预报档位<b>{{ dayLabel }}</b>
+      </div>
 
-        <div ref="fcScroller" class="tl-items is-fc">
-          <div class="tl-track">
-            <div
-              v-for="(d, i) in days"
-              :key="d.date"
-              class="tl tl-fc clickable"
-              :class="{ now: d.date === activeDay, first: i === 0 }"
-              :title="`预报 ${d.date}：${d.hi.toFixed(1)}° / ${d.lo.toFixed(1)}°`"
-              @click="pickDay(d)"
-            >
-              <span class="b"></span>
-              <span class="tm">{{ d.week }}<i>{{ d.date }}</i></span>
-              <span class="vv num"><b class="hi">{{ d.hi.toFixed(1) }}</b> / <b class="lo">{{ d.lo.toFixed(1) }}</b></span>
-            </div>
-            <div v-if="!days.length" class="tl-empty">暂无预报档位</div>
+      <div ref="fcScroller" class="tl-items is-fc">
+        <div class="tl-track">
+          <div
+            v-for="(d, i) in days"
+            :key="d.date"
+            class="tl tl-fc clickable"
+            :class="{ now: d.date === activeDay, first: i === 0 }"
+            :title="`预报 ${d.date}：${d.hi.toFixed(1)}° / ${d.lo.toFixed(1)}°`"
+            @click="pickDay(d)"
+          >
+            <span class="b"></span>
+            <span class="tm">{{ d.week }}<i>{{ d.date }}</i></span>
+            <span class="vv num"><b class="hi">{{ d.hi.toFixed(1) }}</b> / <b class="lo">{{ d.lo.toFixed(1) }}</b></span>
           </div>
+          <div v-if="!days.length" class="tl-empty">暂无预报档位</div>
         </div>
+      </div>
 
-        <div class="tl-next">
-          该日预报<b>{{ activeDayInfo ? `${activeDayInfo.hi.toFixed(1)}° / ${activeDayInfo.lo.toFixed(1)}°` : '—' }}</b>
-          <br />色斑场次 {{ latestGridTime || '—' }} · {{ gridLagText }}
-        </div>
+      <div class="tl-next">
+        该日预报<b>{{ activeDayInfo ? `${activeDayInfo.hi.toFixed(1)}° / ${activeDayInfo.lo.toFixed(1)}°` : '—' }}</b>
+        <br />色斑场次 {{ latestGridTime || '—' }} · {{ gridLagText }}
       </div>
     </div>
   </div>
