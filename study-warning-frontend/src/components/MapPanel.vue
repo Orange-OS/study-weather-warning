@@ -1,30 +1,21 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import maplibregl from 'maplibre-gl'
-import { Grid, FullScreen, Picture, Histogram, RefreshLeft, Location } from '@element-plus/icons-vue'
+import { Grid, FullScreen, Picture, RefreshLeft, Location } from '@element-plus/icons-vue'
 import WeatherIcon from './WeatherIcon.vue'
 import DistrictForecastDialog from './DistrictForecastDialog.vue'
-import GridLegend from './GridLegend.vue'
-import GridOverlay from '../layers/GridOverlay'
 import { tempColor, minus } from '../utils/format'
-import { GRID_FIELDS } from '../utils/gridScale'
 import { degToDir } from '../api/weather'
-import { loadGrid } from '../api/grid'
 
 const props = defineProps({
   stations: { type: Array, required: true },
   meta: { type: Object, required: true },
   /** 在地图上隐藏的站点 code（由「区县实况」列表的眼睛按钮控制） */
-  hiddenCodes: { type: Array, default: () => [] },
-  /** 外部模式控制：observed（实况）| forecast（预报），由底部时间轴切换按钮传入 */
-  extMode: { type: String, default: '' }
+  hiddenCodes: { type: Array, default: () => [] }
 })
 
-/**
- * 地图展示模式上报：色斑开启 = 看的是格点预报场，底部时间轴相应切成预报档位。
- * 取值 'forecast' | 'observed'。另外上报自己的全屏状态给 App。
- */
-const emit = defineEmits(['mode-change', 'max-change'])
+/** 地图只上报自己的全屏状态；实况/预报档位由底部时间轴自己维护 */
+const emit = defineEmits(['max-change'])
 
 /** 矢量瓦片根地址：由 nginx 反代到 martin，形如 http://host/tiles/ */
 const TILE_BASE = new URL('tiles/', window.location.href).href
@@ -75,37 +66,27 @@ const basemapKey = ref('imagery')
 
 /**
  * 右侧竖排操作栏：原来所有操作都塞在「图层控制」一个按钮的弹层里，
- * 现在拆成 底图样式 / 叠加图层 / 格点要素 / 复位视野 四个独立按钮，各开各的弹层。
+ * 现在拆成 底图样式 / 叠加图层 / 复位视野 三个独立按钮，各开各的弹层。
  */
 const basemapOpen = ref(false)
 const layerOpen = ref(false)
-const fieldOpen = ref(false)
 
 // 同时只允许一个弹层展开
 watch(basemapOpen, (v) => {
   if (v) {
     layerOpen.value = false
-    fieldOpen.value = false
   }
 })
 watch(layerOpen, (v) => {
   if (v) {
     basemapOpen.value = false
-    fieldOpen.value = false
-  }
-})
-watch(fieldOpen, (v) => {
-  if (v) {
-    basemapOpen.value = false
-    layerOpen.value = false
   }
 })
 
 /** 叠加图层开关（el-checkbox-group 绑定数组）；点位开关已独立成按钮，不在这里 */
-const layerChecks = ref(['grid', 'fill', 'border'])
+const layerChecks = ref(['fill', 'border'])
 
 const layerOptions = [
-  { key: 'grid', label: '格点色斑' },
   { key: 'fill', label: '区县气温' },
   { key: 'border', label: '区县边界' },
   { key: 'city', label: '市界轮廓' }
@@ -170,8 +151,7 @@ function onKeydown(e) {
 }
 
 /**
- * 容器尺寸变化后的统一收尾：重测画布 → 重新取景 → 作废格点遮罩并重绘。
- * 只 resize 不重绘制的话，格点色斑会保留「无遮罩矩形」的旧图。
+ * 容器尺寸变化后的统一收尾：重测画布 → 重新取景。
  */
 function afterContainerResize() {
   nextTick(() => {
@@ -180,12 +160,6 @@ function afterContainerResize() {
       if (!m) return
       m.resize()
       fitToCity(m)
-      gridOverlay?.invalidateClip()
-      // 新视口会补拉一批瓦片，装载完成后 idle 会再补一次遮罩
-      setTimeout(() => {
-        gridOverlay?.invalidateClip()
-        m.triggerRepaint()
-      }, 600)
     })
   })
 }
@@ -249,17 +223,6 @@ const FILL_OPACITY = [
   0.62
 ]
 
-/**
- * 格点色斑开启时，区县填色要退成「薄薄一层」：
- * 色斑负责表达连续分布，区县填色只保留选中/hover 的强调，否则两套色阶互相污染。
- */
-const FILL_OPACITY_DIM = [
-  'case',
-  ['boolean', ['feature-state', 'selected'], false], 0.42,
-  ['boolean', ['feature-state', 'hover'], false], 0.34,
-   0.1
-]
-
 const LINE_WIDTH = ['case', ['boolean', ['feature-state', 'selected'], false], 2.6, 1.3]
 const LINE_COLOR = ['case', ['boolean', ['feature-state', 'selected'], false], '#9ef0ff', 'rgba(150,214,244,.62)']
 const LINE_OPACITY = ['case', ['boolean', ['feature-state', 'selected'], false], 1, 0.95]
@@ -270,77 +233,6 @@ let hoveredCode = null
 let selectedCode = null
 let resizeObserver = null
 let resizeRaf = 0
-
-/* ───────────────── 格点场（网格数据） ─────────────────
-   点位是「21 个区县各一个值」，格点是「每 5km 一个值」：
-   后者用来画连续色斑，两者叠在同一张图上，所以格点开启时要把区县填色压薄。 */
-const gridField = ref('temperature_2m')
-const gridData = ref(null)
-const gridLoading = ref(false)
-const gridError = ref('')
-let gridOverlay = null
-
-const gridOn = computed(() => layerChecks.value.includes('grid'))
-
-// 色斑开关即模式开关：开 → 预报档位，关 → 实况档位
-watch(gridOn, (on) => emit('mode-change', on ? 'forecast' : 'observed'), { immediate: true })
-
-// 外部模式变更（底部时间轴切换按钮） → 同步色斑开关状态
-watch(() => props.extMode, (m) => {
-  if (!m) return
-  const wantGrid = m === 'forecast'
-  if (gridOn.value !== wantGrid) gridVisible.value = wantGrid
-})
-
-/** 格点色斑总开关（「格点要素」弹层里的快捷勾选，与叠加图层的 grid 项同步） */
-const gridVisible = computed({
-  get: () => layerChecks.value.includes('grid'),
-  set: (v) => {
-    const picked = new Set(layerChecks.value)
-    if (v) picked.add('grid')
-    else picked.delete('grid')
-    // 按 layerOptions 的顺序回写，避免数组顺序抖动
-    layerChecks.value = layerOptions.map((o) => o.key).filter((k) => picked.has(k))
-  }
-})
-const gridFieldLabel = computed(
-  () => GRID_FIELDS.find((f) => f.code === gridField.value)?.label || gridField.value
-)
-
-/** 区县填色透明度：格点在场时退成薄层，只保留选中/hover 强调 */
-function syncDistrictFillOpacity() {
-  const m = map.value
-  if (!m || !m.getLayer('districts-fill')) return
-  const dim = gridOn.value && !!gridData.value
-  try {
-    m.setPaintProperty('districts-fill', 'fill-opacity', dim ? FILL_OPACITY_DIM : FILL_OPACITY)
-  } catch (e) {
-    /* 图层未就绪 */
-  }
-}
-
-/** 拉一场格点数据；失败只置错误标记，不影响点位展示 */
-let gridReqSeq = 0
-async function loadGridField() {
-  // 快速切换要素时会有并发请求，只认最后一次
-  const seq = ++gridReqSeq
-  gridLoading.value = true
-  gridError.value = ''
-  const data = await loadGrid(gridField.value)
-  if (seq !== gridReqSeq || !alive) return
-  gridLoading.value = false
-  gridData.value = data
-  if (!data) {
-    gridError.value = '格点接口暂不可用'
-    syncDistrictFillOpacity()
-    return
-  }
-  gridOverlay?.setData(data)
-  gridOverlay?.setVisible(gridOn.value)
-  syncDistrictFillOpacity()
-}
-
-watch(gridField, loadGridField)
 
 /**
  * 把市域装进可视区：用 map.project 量像素后迭代收敛，再套 ZOOM_BIAS。
@@ -451,8 +343,6 @@ function applyLayerState() {
   setVis('districts-fill', on('fill'))
   setVis('districts-line', on('border'))
   setVis('city-line', on('city'))
-  gridOverlay?.setVisible(on('grid'))
-  syncDistrictFillOpacity()
   syncMarkerVisibility()
 }
 
@@ -592,17 +482,6 @@ function buildOverlay() {
     console.error('[map] 区县图层初始化失败：', err?.message || err)
   }
 
-  // 格点色斑：叠在区县填色之上、区县边界之下
-  gridOverlay = new GridOverlay(m, {
-    beforeId: 'districts-line',
-    districtSource: 'districts',
-    districtSourceLayer: DISTRICT_SOURCE,
-    opacity: 0.75
-  })
-  if (gridData.value) {
-    gridOverlay.setData(gridData.value)
-  }
-
   renderMarkers()
   applyLayerState()
   fitToCity(m)
@@ -635,9 +514,6 @@ onMounted(() => {
   map.value.on('style.load', buildOverlay)
   setTimeout(buildOverlay, 1200)
 
-  // 区县瓦片是异步加载的：首帧可能还没拿到几何，等地图 idle 再补一次市域裁剪
-  map.value.on('idle', () => gridOverlay?.refreshClip())
-
   // 双击用于弹预报，关掉地图自带的双击缩放免得抢事件
   map.value.doubleClickZoom.disable()
 
@@ -652,8 +528,6 @@ onMounted(() => {
   window.__meteoMap = map.value
 
   window.addEventListener('keydown', onKeydown)
-
-  loadGridField()
 })
 
 onBeforeUnmount(() => {
@@ -661,8 +535,6 @@ onBeforeUnmount(() => {
   cancelAnimationFrame(resizeRaf)
   resizeObserver?.disconnect()
   window.removeEventListener('keydown', onKeydown)
-  gridOverlay?.remove()
-  gridOverlay = null
   map.value?.remove()
   map.value = null
 })
@@ -677,9 +549,6 @@ onBeforeUnmount(() => {
     <div class="map-title">
       <span class="t">区县气温分布 · 石家庄市</span>
       <span class="c">MARTIN TILES</span>
-      <span v-if="gridOn" class="c grid-tag" :class="{ 'is-off': !gridData }">
-        格点 · {{ gridFieldLabel }}{{ gridLoading ? ' 加载中' : gridData ? '' : ' 无数据' }}
-      </span>
     </div>
 
     <div class="map-tools" @click.stop>
@@ -694,7 +563,7 @@ onBeforeUnmount(() => {
       </el-button>
     </div>
 
-    <!-- 右侧竖排操作栏：底图 / 图层 / 格点 / 点位 / 复位，图标 + 文字，各自独立 -->
+    <!-- 右侧竖排操作栏：底图 / 图层 / 点位 / 复位，图标 + 文字，各自独立 -->
     <div class="map-rail" @click.stop>
       <el-popover
         v-model:visible="basemapOpen"
@@ -740,34 +609,6 @@ onBeforeUnmount(() => {
         </el-checkbox-group>
       </el-popover>
 
-      <el-popover
-        v-model:visible="fieldOpen"
-        placement="left"
-        :width="186"
-        trigger="click"
-        popper-class="map-layer-pop"
-      >
-        <template #reference>
-          <el-button
-            class="map-tool has-lbl"
-            :class="{ 'is-on': fieldOpen, 'is-dim': !gridOn }"
-            :title="`格点要素：${gridOn ? gridFieldLabel : '色斑已关闭'}`"
-          >
-            <el-icon><Histogram /></el-icon>
-            <span class="mt-t">格点</span>
-          </el-button>
-        </template>
-
-        <div class="lp-h">格点色斑</div>
-        <el-checkbox v-model="gridVisible" class="lp-solo">显示色斑</el-checkbox>
-        <div v-if="gridOn" class="lp-tip">色斑开启时底部时间轴可切换为预报档位</div>
-        <div class="lp-h lp-h-gap">格点要素</div>
-        <el-radio-group v-model="gridField" class="lp-radios" :disabled="!gridOn">
-          <el-radio v-for="f in GRID_FIELDS" :key="f.code" :value="f.code">{{ f.label }}</el-radio>
-        </el-radio-group>
-        <div v-if="!gridOn" class="lp-tip">先勾选「显示色斑」再选要素</div>
-      </el-popover>
-
       <el-button
         class="map-tool has-lbl"
         :class="{ 'is-on': stationsOn, 'is-dim': !stationsOn }"
@@ -811,22 +652,18 @@ onBeforeUnmount(() => {
     </div>
 
     <div class="map-legend">
-      <GridLegend v-if="gridOn && gridData" :field="gridField" :data="gridData" />
-      <template v-else>
-        <div class="h">区县气温色阶 · {{ stations.length }} 站</div>
-        <div class="grad"></div>
-        <div class="sc">
-          <span>{{ minus(tempRange.min) }} ℃</span>
-          <span>{{ minus((tempRange.min + tempRange.max) / 2) }} ℃</span>
-          <span>{{ minus(tempRange.max) }} ℃</span>
-        </div>
-        <div class="row">
-          <span class="sw" style="background:#38bdf8;color:#38bdf8"></span>偏冷 {{ legend.cold }}
-          <span class="sw" style="background:#22d3ee;color:#22d3ee;margin-left:10px"></span>接近 0℃ {{ legend.near }}
-          <span class="sw" style="background:#fbbf24;color:#fbbf24;margin-left:10px"></span>偏暖 {{ legend.warm }}
-        </div>
-      </template>
-      <div v-if="gridError && gridOn" class="row err">{{ gridError }}</div>
+      <div class="h">区县气温色阶 · {{ stations.length }} 站</div>
+      <div class="grad"></div>
+      <div class="sc">
+        <span>{{ minus(tempRange.min) }} ℃</span>
+        <span>{{ minus((tempRange.min + tempRange.max) / 2) }} ℃</span>
+        <span>{{ minus(tempRange.max) }} ℃</span>
+      </div>
+      <div class="row">
+        <span class="sw" style="background:#38bdf8;color:#38bdf8"></span>偏冷 {{ legend.cold }}
+        <span class="sw" style="background:#22d3ee;color:#22d3ee;margin-left:10px"></span>接近 0℃ {{ legend.near }}
+        <span class="sw" style="background:#fbbf24;color:#fbbf24;margin-left:10px"></span>偏暖 {{ legend.warm }}
+      </div>
     </div>
 
     <div class="map-clock">

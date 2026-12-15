@@ -11,7 +11,6 @@ import RankPanel from './components/RankPanel.vue'
 import PipelinePanel from './components/PipelinePanel.vue'
 import { FORECAST, META, SERIES, STATIONS } from './data/mock'
 import { loadSnapshot } from './api/weather'
-import { loadGridTimes } from './api/grid'
 
 const stations = ref(STATIONS)
 const stationsByTime = ref({})
@@ -24,13 +23,11 @@ const forecast = ref(FORECAST)
 const meta = ref({ ...META, live: false })
 /** 在地图上隐藏的点位（code 列表） */
 const hiddenStations = ref([])
-/** 已入库的格点场次（倒序），用于在实况轴上标出色斑时次 */
-const gridTimes = ref([])
 /** 预报模式下选中的预报日（MM-DD） */
 const forecastDay = ref('')
 /** 地图全屏（默认开启）：地图铺满整屏当背景，其余面板位置尺寸不变 */
 const mapFull = ref(true)
-/** 当前展示模式：observed（实况）| forecast（预报），由色斑开关与时间轴切换按钮共同控制 */
+/** 当前展示模式：observed（实况）| forecast（预报），由底部时间轴的切换按钮控制 */
 const mapMode = ref('observed')
 const ready = ref(false)
 const scale = ref(1)
@@ -82,10 +79,6 @@ async function refresh() {
     meta.value = { ...META, ...snap.meta }
     ensureForecastDay()
   }
-  // 格点场次与实况是两条独立链路，各自拉取，失败不影响主画面
-  loadGridTimes('temperature_2m', 24).then((list) => {
-    if (list?.length) gridTimes.value = list
-  })
   if (!ready.value) ready.value = true
 }
 
@@ -155,8 +148,6 @@ onBeforeUnmount(() => {
               :stations="viewStations"
               :meta="meta"
               :hidden-codes="hiddenStations"
-              :ext-mode="mapMode"
-              @mode-change="mapMode = $event"
               @max-change="mapFull = $event"
             />
             <TimelineBar
@@ -166,7 +157,6 @@ onBeforeUnmount(() => {
               :meta="meta"
               :forecast="forecast"
               :selected-day="forecastDay"
-              :grid-times="gridTimes"
               :mode="mapMode"
               @select="selectTime"
               @select-day="forecastDay = $event"

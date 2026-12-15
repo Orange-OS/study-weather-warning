@@ -280,18 +280,6 @@ header:after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:30px
 .map-legend .row{display:flex;align-items:center;gap:7px;margin-top:9px;font-size:10.5px;color:var(--muted)}
 .map-legend .sw{width:9px;height:9px;border-radius:50%;box-shadow:0 0 8px currentColor}
 
-/* ═══ 格点色斑（网格数据） ═══ */
-.map-title .grid-tag{color:#a7f3d0;border-color:rgba(167,243,208,.5);background:rgba(45,212,191,.14)}
-.map-title .grid-tag.is-off{color:var(--dim);border-color:rgba(76,102,122,.5);background:rgba(76,102,122,.12)}
-
-.grid-legend .h{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.grid-legend .h .tm{color:var(--dim);letter-spacing:0;font-size:10px}
-.grid-legend .row{margin-top:7px}
-.grid-legend .row .dot{width:6px;height:6px;border-radius:50%;background:var(--cyan);
-  box-shadow:0 0 8px rgba(94,234,212,.8);flex:0 0 auto}
-.grid-legend .row.sub{margin-top:4px;display:block;color:var(--dim);font-size:10px;line-height:1.6}
-.grid-legend .row.err{display:block;color:var(--rose);font-size:10px;margin-top:6px}
-
 .map-card{position:absolute;left:18px;top:54px;z-index:5;width:212px;
   background:linear-gradient(180deg,rgba(9,23,37,.95),rgba(6,16,26,.9));
   border:1px solid rgba(94,234,212,.3);border-radius:10px;padding:12px 14px 13px;
@@ -511,17 +499,13 @@ header:after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:30px
 .tl.clickable:hover .b{border-color:rgba(167,243,208,.85);box-shadow:0 0 8px rgba(45,212,191,.5)}
 .tl.latest:not(.now) .tm{color:#8ef0dd}
 .tl .b{width:9px;height:9px;border-radius:50%;background:#0e2334;border:1px solid rgba(94,234,212,.45)}
-/* 当前色斑所用场次在实况轴上的位置：节点加一圈描边 */
-.tl.grid-anchor .b{box-shadow:0 0 0 2px rgba(45,212,191,.45),0 0 10px rgba(45,212,191,.5)}
-.tl.grid-anchor .tm{color:#a7f3d0}
-.tl.grid-anchor.now .b{box-shadow:0 0 0 3px rgba(167,243,208,.5),0 0 16px var(--teal)}
 .tl .tm{font-size:11px;color:var(--muted);letter-spacing:.4px}
 .tl .vv{font-size:11px;color:var(--dim)}
 .tl.now .b{width:13px;height:13px;background:var(--teal);border-color:#dffaff;box-shadow:0 0 16px var(--teal)}
 .tl.now .tm{color:#f0fffb;font-size:12px}
 .tl.now .vv{color:#8ff0df}
 
-/* 预报档位（格点色斑开启时，时间轴从实况 15 分钟档切到逐日预报） */
+/* 预报档位（时间轴切到「预报」时，从实况 15 分钟档换成逐日预报档） */
 .tl-fc{min-width:78px}
 .tl-fc .tm{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--muted)}
 .tl-fc .tm i{font-style:normal;font-size:9.5px;color:var(--dim);letter-spacing:.2px}
