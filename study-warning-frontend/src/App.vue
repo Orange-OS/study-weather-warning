@@ -28,6 +28,8 @@ const hiddenStations = ref([])
 const gridTimes = ref([])
 /** 预报模式下选中的预报日（MM-DD） */
 const forecastDay = ref('')
+/** 地图全屏（默认开启）：地图铺满整屏当背景，其余面板位置尺寸不变 */
+const mapFull = ref(true)
 /** 当前展示模式：observed（实况）| forecast（预报），由色斑开关与时间轴切换按钮共同控制 */
 const mapMode = ref('observed')
 const ready = ref(false)
@@ -131,7 +133,7 @@ onBeforeUnmount(() => {
     <div class="stage" :style="{ width: stageWidth + 'px', transform: `scale(${scale})` }">
       <div class="bg"></div>
 
-      <div class="screen">
+      <div class="screen" :class="{ 'map-full': mapFull }">
         <HeaderBar :meta="meta" :stations="viewStations" :live="!!meta.live" />
 
         <div class="body">
@@ -155,6 +157,7 @@ onBeforeUnmount(() => {
               :hidden-codes="hiddenStations"
               :ext-mode="mapMode"
               @mode-change="mapMode = $event"
+              @max-change="mapFull = $event"
             />
             <TimelineBar
               :series="series"

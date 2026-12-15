@@ -22,9 +22,9 @@ const props = defineProps({
 
 /**
  * 地图展示模式上报：色斑开启 = 看的是格点预报场，底部时间轴相应切成预报档位。
- * 取值 'forecast' | 'observed'。
+ * 取值 'forecast' | 'observed'。另外上报自己的全屏状态给 App。
  */
-const emit = defineEmits(['mode-change'])
+const emit = defineEmits(['mode-change', 'max-change'])
 
 /** 矢量瓦片根地址：由 nginx 反代到 martin，形如 http://host/tiles/ */
 const TILE_BASE = new URL('tiles/', window.location.href).href
@@ -149,13 +149,24 @@ const selected = ref(props.stations.find((s) => s.code === '130125') || props.st
 const forecastOpen = ref(false)
 const forecastTarget = ref(null)
 
-/** 地图最大化：铺满大屏主区域（保留头部与底栏），再点恢复 */
-const expanded = ref(false)
+/**
+ * 地图全屏（默认态）：地图铺满整个大屏并沉到最底层，
+ * 头部、左列、右列、时间轴的位置尺寸全部不变，照旧浮在地图之上。
+ * 只影响地图的定位，不改动任何面板布局；由 App.vue 的 .screen.map-full 承接。
+ */
+const mapMax = ref(true)
 
-function toggleExpand() {
-  expanded.value = !expanded.value
+function toggleMax() {
+  mapMax.value = !mapMax.value
+  emit('max-change', mapMax.value)
   // 容器尺寸变化后必须让 MapLibre 重新测量画布；再按新尺寸把市域重新铺满
   afterContainerResize()
+}
+
+/** Esc 退出全屏（全屏是默认态，需要一条键盘退路；预报弹窗打开时交给弹窗处理） */
+function onKeydown(e) {
+  if (e.key !== 'Escape' || e.repeat || !mapMax.value || forecastOpen.value) return
+  toggleMax()
 }
 
 /**
@@ -640,6 +651,8 @@ onMounted(() => {
   // 运维/排障句柄
   window.__meteoMap = map.value
 
+  window.addEventListener('keydown', onKeydown)
+
   loadGridField()
 })
 
@@ -647,6 +660,7 @@ onBeforeUnmount(() => {
   alive = false
   cancelAnimationFrame(resizeRaf)
   resizeObserver?.disconnect()
+  window.removeEventListener('keydown', onKeydown)
   gridOverlay?.remove()
   gridOverlay = null
   map.value?.remove()
@@ -655,7 +669,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="mapwrap" :class="{ 'is-full': expanded }">
+  <div class="mapwrap" :class="{ 'is-max': mapMax }">
     <div id="map" ref="mapEl"></div>
     <div class="map-grid"></div>
     <div class="map-veil"></div>
@@ -671,16 +685,16 @@ onBeforeUnmount(() => {
     <div class="map-tools" @click.stop>
       <el-button
         class="map-tool"
-        :class="{ 'is-on': expanded }"
+        :class="{ 'is-on': mapMax }"
         circle
-        :title="expanded ? '退出全屏' : '全屏查看'"
-        @click="toggleExpand"
+        :title="mapMax ? '退出全屏（回到三列布局，Esc）' : '地图全屏：铺满整个大屏背景'"
+        @click="toggleMax"
       >
         <el-icon><FullScreen /></el-icon>
       </el-button>
     </div>
 
-    <!-- 右侧竖排操作栏：底图 / 图层 / 格点 / 复位，各自独立 -->
+    <!-- 右侧竖排操作栏：底图 / 图层 / 格点 / 点位 / 复位，图标 + 文字，各自独立 -->
     <div class="map-rail" @click.stop>
       <el-popover
         v-model:visible="basemapOpen"
@@ -691,12 +705,12 @@ onBeforeUnmount(() => {
       >
         <template #reference>
           <el-button
-            class="map-tool"
+            class="map-tool has-lbl"
             :class="{ 'is-on': basemapOpen }"
-            circle
             :title="`底图样式：${BASEMAPS[basemapKey].label}`"
           >
             <el-icon><Picture /></el-icon>
+            <span class="mt-t">底图</span>
           </el-button>
         </template>
 
@@ -714,8 +728,9 @@ onBeforeUnmount(() => {
         popper-class="map-layer-pop"
       >
         <template #reference>
-          <el-button class="map-tool" :class="{ 'is-on': layerOpen }" circle title="叠加图层">
+          <el-button class="map-tool has-lbl" :class="{ 'is-on': layerOpen }" title="叠加图层">
             <el-icon><Grid /></el-icon>
+            <span class="mt-t">图层</span>
           </el-button>
         </template>
 
@@ -734,12 +749,12 @@ onBeforeUnmount(() => {
       >
         <template #reference>
           <el-button
-            class="map-tool"
+            class="map-tool has-lbl"
             :class="{ 'is-on': fieldOpen, 'is-dim': !gridOn }"
-            circle
             :title="`格点要素：${gridOn ? gridFieldLabel : '色斑已关闭'}`"
           >
             <el-icon><Histogram /></el-icon>
+            <span class="mt-t">格点</span>
           </el-button>
         </template>
 
@@ -754,17 +769,18 @@ onBeforeUnmount(() => {
       </el-popover>
 
       <el-button
-        class="map-tool"
+        class="map-tool has-lbl"
         :class="{ 'is-on': stationsOn, 'is-dim': !stationsOn }"
-        circle
         :title="stationsTitle"
         @click="stationsOn = !stationsOn"
       >
         <el-icon><Location /></el-icon>
+        <span class="mt-t">点位</span>
       </el-button>
 
-      <el-button class="map-tool" circle title="复位视野（市域铺满）" @click="resetView">
+      <el-button class="map-tool has-lbl" title="复位视野（市域铺满）" @click="resetView">
         <el-icon><RefreshLeft /></el-icon>
+        <span class="mt-t">复位</span>
       </el-button>
     </div>
 

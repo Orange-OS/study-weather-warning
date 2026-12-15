@@ -308,6 +308,18 @@ header:after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:30px
   border-color:rgba(167,243,208,.72);color:#f0fffb;box-shadow:0 0 18px rgba(45,212,191,.35)}
 .mapwrap .el-button.map-tool .el-icon{font-size:17px}
 
+/* 带文字的图标按钮：图标在上、两字标签在下；纯图标态（.map-tools 里的全屏）不受影响 */
+.mapwrap .el-button.map-tool.has-lbl{width:46px;height:44px;padding:4px 0 5px;
+  justify-content:center;line-height:1;border-radius:8px}
+/* Element Plus 把插槽内容包了一层 span，纵向排列必须落在它身上 */
+.mapwrap .el-button.map-tool.has-lbl>span{display:flex;flex-direction:column;
+  align-items:center;gap:3px}
+.mapwrap .el-button.map-tool.has-lbl .el-icon{font-size:16px;margin:0;height:16px}
+.mapwrap .el-button.map-tool.has-lbl .mt-t{margin-left:0;font-size:10px;
+  letter-spacing:.4px;color:inherit;opacity:.88;white-space:nowrap}
+.mapwrap .el-button.map-tool.has-lbl:hover .mt-t,
+.mapwrap .el-button.map-tool.has-lbl.is-on .mt-t{opacity:1}
+
 /* 右侧竖排操作栏：原「图层控制」一个按钮的功能拆成独立按钮 */
 .map-rail{position:absolute;right:16px;top:50%;transform:translateY(-50%);z-index:7;
   display:flex;flex-direction:column;align-items:center;gap:6px;padding:6px;
@@ -318,6 +330,8 @@ header:after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:30px
   background:linear-gradient(90deg,transparent,rgba(94,234,212,.5),transparent)}
 .map-rail .el-button.map-tool+.el-button.map-tool{margin-left:0}
 .mapwrap .el-button.map-tool.is-dim{opacity:.48}
+/* 带文字的按钮淡出后文字会糊，稍微抬一点保可读 */
+.mapwrap .el-button.map-tool.has-lbl.is-dim{opacity:.58}
 .mapwrap .el-button.map-tool.is-dim:hover{opacity:1}
 
 /* 图层面板：el-popover 深色定制 */
@@ -387,9 +401,28 @@ header:after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:30px
 .df-foot .el-button{color:#8ef0dd}
 .df-foot .el-button:hover{color:#f0fffb;background:rgba(45,212,191,.12)}
 
-/* 最大化态：铺满大屏主区域（保留 header / footer），盖住左右面板与时间轴 */
-.mapwrap.is-full{position:absolute;left:16px;right:16px;top:96px;bottom:16px;z-index:40;
-  box-shadow:0 0 0 1px rgba(94,234,212,.38),0 26px 80px rgba(0,0,0,.72)}
+/*
+ * 地图全屏（背景层，默认态）：地图铺满整个屏幕并沉到最底层，
+ * 头部 / 左列 / 右列 / 时间轴的位置与尺寸全部保持不变，照旧浮在地图之上。
+ */
+.screen.map-full header{position:relative;z-index:6;
+  background:linear-gradient(180deg,rgba(4,10,16,.86),rgba(4,10,16,.24) 72%,transparent)}
+.screen.map-full .col.left,.screen.map-full .col.right{position:relative;z-index:5}
+/* 地图脱离文档流后时间轴会升到第 1 行，钉回第 2 行保持原位 */
+.screen.map-full .col.mid>.panel{grid-row:2}
+.screen.map-full .mapwrap.is-max{position:fixed;left:0;right:0;top:0;bottom:0;z-index:0;
+  border:0;border-radius:0;box-shadow:none}
+/*
+ * 地图自带的浮层（标题/站点卡/图例/时钟/比例尺/工具条）原本贴四角，
+ * 地图铺满后这些角会被左右面板压住：统一挪进左右两列之间的空档，信息不丢。
+ */
+.screen.map-full .mapwrap .map-title{left:430px;top:100px}
+.screen.map-full .mapwrap .map-card{left:430px;top:142px}
+.screen.map-full .mapwrap .map-legend{left:430px;bottom:186px}
+.screen.map-full .mapwrap .map-clock{right:430px;bottom:186px}
+.screen.map-full .mapwrap .map-scale{right:430px;bottom:224px}
+.screen.map-full .mapwrap .map-tools{top:100px;right:430px}
+.screen.map-full .mapwrap .map-rail{right:430px}
 
 .map-card .cap{font-size:10.5px;color:var(--cyan);letter-spacing:1.6px}
 .map-card .nm{font-size:17px;color:#eefbff;margin-top:3px;letter-spacing:1px}
