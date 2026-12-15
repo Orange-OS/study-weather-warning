@@ -79,7 +79,7 @@ function buildSeries(rows) {
 export async function loadSnapshot(forecastCode = '130102') {
   try {
     const [currents, dailies] = await Promise.all([
-      // 一次多拿几档：21 个点位 × 38 档 ≈ 800 条，够「区县实况」按时间回看
+      // 一次多拿几档：22 个点位 × 36 档 ≈ 800 条（整点档，约覆盖最近 36 小时），够「区县实况」按时间回看
       getJSON('/api/weather/current?limit=800'),
       getJSON(`/api/weather/daily?locationCode=${forecastCode}`)
     ])
@@ -101,6 +101,12 @@ export async function loadSnapshot(forecastCode = '130102') {
     const stations = latest
     const forecast = (Array.isArray(dailies) ? dailies : []).slice(0, 7).map(toForecast)
 
+    // 实况整点抓，下一轮就是下一个整点
+    const nextHour = new Date()
+    nextHour.setMinutes(0, 0, 0)
+    nextHour.setHours(nextHour.getHours() + 1)
+    const nextRun = `${String(nextHour.getHours()).padStart(2, '0')}:00`
+
     const lastSlot = series[series.length - 1]
     return {
       stations,
@@ -112,7 +118,7 @@ export async function loadSnapshot(forecastCode = '130102') {
         live: true,
         updatedAt: String(latestTime).replace('T', ' ').slice(0, 16),
         observedTime: latestTime,
-        nextRun: '—',
+        nextRun,
         source: 'Open-Meteo',
         database: 'weather_warning',
         currentRows: currents.length,

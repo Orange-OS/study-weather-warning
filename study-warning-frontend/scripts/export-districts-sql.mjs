@@ -33,7 +33,7 @@ BEGIN;
 TRUNCATE TABLE public.county_boundary RESTART IDENTITY;
 TRUNCATE TABLE public.city_boundary RESTART IDENTITY;
 
--- 2) 导入 22 个区县（21 个有监测点 + 省直管辛集市）
+-- 2) 导入 22 个区县（全部有监测点，含省直管辛集市 130181）
 INSERT INTO public.county_boundary (geom, adcode, name, level, center, site) VALUES
 ${values.join(',\n')};
 

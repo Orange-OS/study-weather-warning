@@ -22,7 +22,8 @@ services:
       SPRING_DATASOURCE_PASSWORD: "${DB_PASSWORD}"
       # 实况与预报两条独立 cron，频率不同；写 ${VAR:-默认值} 避免 .env 未定义时
       # compose 注入空字符串，导致 @Scheduled 拿到空 cron 直接启动失败
-      WEATHER_TASK_CURRENT_CRON: "${CURRENT_CRON:-0 0/15 * * * ?}"
+      # 实况默认整点抓（22 点位 × 24 轮 = 528 次/天），改回 15 分钟会变 2112 次/天而超接口预算
+      WEATHER_TASK_CURRENT_CRON: "${CURRENT_CRON:-0 0 * * * ?}"
       WEATHER_TASK_FORECAST_CRON: "${FORECAST_CRON:-0 40 4,10,16,22 * * ?}"
       WEATHER_TASK_ZONE: "Asia/Shanghai"
       WEATHER_TASK_RUN_ON_STARTUP: "true"

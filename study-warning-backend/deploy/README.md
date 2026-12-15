@@ -39,7 +39,7 @@ cd /opt/study-weather-warning
 docker exec -i study-mysql mysql -uroot -p123456 --default-character-set=utf8mb4 < db/schema.sql
 docker exec -i study-mysql mysql -uroot -p123456 --default-character-set=utf8mb4 < db/init-shijiazhuang.sql
 docker exec study-mysql mysql -uroot -p123456 -e "use weather_warning; show tables; select count(*) from weather_location;"
-# 期望：weather_location / weather_current / weather_daily 三张表，点位 21 条
+# 期望：weather_location / weather_current / weather_daily 三张表，点位 22 条
 ```
 
 ### 1.2 上传文件（本地执行）

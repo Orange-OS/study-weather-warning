@@ -1,4 +1,4 @@
-﻿-- ============================================================
+-- ============================================================
 -- 天气数据定时抓取 - 数据库初始化脚本
 -- 库：weather_warning   字符集：utf8mb4
 -- 目标库版本：MySQL 5.7.41 / 8.4（均兼容）
@@ -90,3 +90,105 @@ CREATE TABLE IF NOT EXISTS `weather_daily` (
 -- 线上若已建过这两张表、需要一并清理，可手工执行：
 --   DROP TABLE IF EXISTS `weather_grid_forecast`;
 --   DROP TABLE IF EXISTS `weather_grid`;
+
+
+-- ============================================================
+-- 网格文件（GRIB2）下载
+-- 两张表分立：
+--   1) weather_grid_source  数据源 + 抓取配置（地址/要素/步长/调度），接新源只加一行
+--   2) weather_grid_file    合并后的网格文件台账（同一源同一起报 = 一条记录 = 一个文件）
+-- 时间口径：init_time / start_time / finish_time 均存 UTC（与 ECMWF 起报时间一致），
+--           create_time / update_time 由库按服务器时区生成。
+-- ============================================================
+
+-- ------------------------------------------------------------
+-- 网格数据源配置
+-- ------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `weather_grid_source` (
+    `id`             BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+    `source_code`    VARCHAR(64)  NOT NULL COMMENT '源编码，唯一，如 ECMWF_IFS_OPER_0P25',
+    `source_name`    VARCHAR(128) NOT NULL COMMENT '源名称，如 ECMWF IFS 确定性 0.25°',
+    `source_type`    VARCHAR(32)  NOT NULL DEFAULT 'ECMWF_OPEN_DATA' COMMENT '源类型：ECMWF_OPEN_DATA / 后续其他厂商',
+    `enabled`        TINYINT      NOT NULL DEFAULT 1 COMMENT '是否启用：1 启用，0 停用',
+    `base_url`       VARCHAR(255) NOT NULL COMMENT '根地址，如 https://data.ecmwf.int/forecasts',
+    `model`          VARCHAR(32)  NOT NULL DEFAULT 'ifs' COMMENT '模式：ifs / aifs-single / aifs-ens',
+    `resolution`     VARCHAR(16)  NOT NULL DEFAULT '0p25' COMMENT '分辨率：0p25 / 0p1',
+    `stream`         VARCHAR(16)  NOT NULL DEFAULT 'oper' COMMENT '预报流：oper / wave / enfo / waef',
+    `data_type`      VARCHAR(16)  NOT NULL DEFAULT 'fc' COMMENT '产品类型：fc / ef / ep / pf',
+    `level_files`    VARCHAR(16)  NOT NULL DEFAULT '' COMMENT '仅分层分辨率：空=单文件；sfc / pl / sfc,pl（0p1 用）',
+    `init_hours`     VARCHAR(32)  NOT NULL DEFAULT '0,6,12,18' COMMENT '起报时次（UTC），逗号分隔',
+    `steps_spec`     VARCHAR(255) NOT NULL DEFAULT '*:0-144/3,150-360/6;6:0-90/3;18:0-90/3'
+                     COMMENT '步长公式：时次:区间/间隔，* 为默认；如 *:0-144/3,150-360/6;6:0-90/3',
+    `param_codes`    VARCHAR(512)          DEFAULT NULL COMMENT '要合并的要素，逗号分隔；空或 * = 该文件全部要素',
+    `merge_mode`     VARCHAR(16)  NOT NULL DEFAULT 'GRIB_CONCAT' COMMENT '合并方式：GRIB_CONCAT（GRIB2 消息顺序拼接）',
+    `storage_dir`    VARCHAR(128)          DEFAULT NULL COMMENT '落盘子目录；空则用 source_code',
+    `poll_cron`      VARCHAR(64)  NOT NULL DEFAULT '0 30 5,11,17,23 * * ?'
+                     COMMENT '调度 cron（按下面 zone 解释）：起报后探活并下载',
+    `zone`           VARCHAR(64)  NOT NULL DEFAULT 'Asia/Shanghai' COMMENT 'cron 时区',
+    `retention_days` INT          NOT NULL DEFAULT 3 COMMENT '保留天数：超期删除文件与记录；0 = 不清理',
+    `lookback_hours` INT          NOT NULL DEFAULT 48 COMMENT '向前回溯多少小时找最近一次完整起报',
+    `priority`       INT          NOT NULL DEFAULT 0 COMMENT '优先级，大者先跑',
+    `remark`         VARCHAR(255)          DEFAULT NULL COMMENT '备注',
+    `create_time`    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    `update_time`    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uk_source_code` (`source_code`),
+    KEY `idx_enabled_priority` (`enabled`, `priority`)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT '网格数据源配置表';
+
+-- ------------------------------------------------------------
+-- 网格文件台账（同一源 + 同一起报时间 = 一条记录 = 一个合并文件）
+-- 同一起报的不同预报时效、不同要素在落盘前就拼成一个 GRIB2，
+-- 所以这里一行对应一个文件，而不是一行对应一个时效。
+-- ------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `weather_grid_file` (
+    `id`          BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+    `source_id`   BIGINT       NOT NULL COMMENT '数据源 id（weather_grid_source.id）',
+    `source_code` VARCHAR(64)  NOT NULL COMMENT '数据源编码快照',
+    `source_name` VARCHAR(128)          DEFAULT NULL COMMENT '数据源名称快照',
+    `model`       VARCHAR(32)           DEFAULT NULL COMMENT '模式快照',
+    `resolution`  VARCHAR(16)           DEFAULT NULL COMMENT '分辨率快照',
+    `stream`      VARCHAR(16)           DEFAULT NULL COMMENT '预报流快照',
+    `data_type`   VARCHAR(16)           DEFAULT NULL COMMENT '产品类型快照',
+    `init_time`   DATETIME     NOT NULL COMMENT '起报时间（UTC）',
+    `first_step`  INT                   DEFAULT NULL COMMENT '最小预报时效（小时）',
+    `last_step`   INT                   DEFAULT NULL COMMENT '最大预报时效（小时）',
+    `step_count`  INT                   DEFAULT NULL COMMENT '合并进来的预报时效个数',
+    `step_spec`   VARCHAR(255)          DEFAULT NULL COMMENT '本次合并使用的步长公式快照',
+    `param_codes` VARCHAR(512)          DEFAULT NULL COMMENT '本次合并的要素集合；ALL 表示全量',
+    `field_count` INT                   DEFAULT NULL COMMENT '合并后的 GRIB 场数',
+    `file_name`   VARCHAR(255)          DEFAULT NULL COMMENT '文件名',
+    `file_path`   VARCHAR(512)          DEFAULT NULL COMMENT '落盘路径',
+    `file_size`   BIGINT                DEFAULT NULL COMMENT '文件字节数',
+    `checksum`    VARCHAR(64)           DEFAULT NULL COMMENT 'SHA-256',
+    `status`      VARCHAR(16)  NOT NULL DEFAULT 'PENDING' COMMENT 'PENDING / DOWNLOADING / READY / FAILED',
+    `error_msg`   VARCHAR(1000)         DEFAULT NULL COMMENT '失败原因',
+    `start_time`  DATETIME              DEFAULT NULL COMMENT '本轮开始时间（UTC）',
+    `finish_time` DATETIME              DEFAULT NULL COMMENT '本轮结束时间（UTC）',
+    `cost_ms`     BIGINT                DEFAULT NULL COMMENT '本轮耗时毫秒',
+    `create_time` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    `update_time` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uk_source_init` (`source_id`, `init_time`),
+    KEY `idx_init_time` (`init_time`),
+    KEY `idx_status` (`status`)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT '网格文件台账（同起报多时效多要素合并为一个文件）';
+
+-- ------------------------------------------------------------
+-- 预置数据源：ECMWF IFS 确定性 0.25°（预警常用要素子集）
+--   要全量要素：update weather_grid_source set param_codes = null where source_code = 'ECMWF_IFS_OPER_0P25';
+--   要 0.1°   ：update ... set resolution = '0p1', level_files = 'sfc,pl', param_codes = null;
+--   要集合概率：再插一行，stream='enfo', data_type='ep',
+--              steps_spec='*:240'（ECMWF 概率产品文件名里时效固定为 240/360）
+-- ------------------------------------------------------------
+INSERT IGNORE INTO `weather_grid_source`
+(`source_code`, `source_name`, `source_type`, `enabled`, `base_url`, `model`, `resolution`, `stream`, `data_type`,
+ `level_files`, `init_hours`, `steps_spec`, `param_codes`, `merge_mode`, `storage_dir`, `poll_cron`, `zone`,
+ `retention_days`, `lookback_hours`, `priority`, `remark`)
+VALUES
+('ECMWF_IFS_OPER_0P25', 'ECMWF IFS 确定性 0.25°', 'ECMWF_OPEN_DATA', 1,
+ 'https://data.ecmwf.int/forecasts', 'ifs', '0p25', 'oper', 'fc',
+ '', '0,6,12,18', '*:0-144/3,150-360/6;6:0-90/3;18:0-90/3',
+ '2t,2d,mn2t6,mx2t6,tp,tprate,10u,10v,10fg6,msl,mucape,ptype,tcc,sf',
+ 'GRIB_CONCAT', NULL, '0 30 5,11,17,23 * * ?', 'Asia/Shanghai',
+ 3, 48, 100, '预警常用要素子集；param_codes 置空即全量 193 场/步');

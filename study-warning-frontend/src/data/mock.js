@@ -6,8 +6,8 @@
 export const META = {
   updatedAt: '2026-12-13 19:15',
   observedTime: '2026-12-13T19:15:00',
-  nextRun: '19:30',
-  currentCron: '0 0/15 * * * ?',
+  nextRun: '20:00',
+  currentCron: '0 0 * * * ?',
   forecastCron: '0 40 4,10,16,22 * * ?',
   source: 'Open-Meteo',
   database: 'weather_warning',
@@ -19,7 +19,7 @@ export const META = {
   failCount: 0
 }
 
-/** 21 个点位实况 */
+/** 22 个点位实况 */
 export const STATIONS = [
   { code: '130102', name: '长安区',   lat: 38.047501, lon: 114.548151, t:  0.6, at: -3.4, h: 70, w:  9.2, wd:  28, p: 1038.6, wx: '阴',       minor: true },
   { code: '130104', name: '桥西区',   lat: 38.028383, lon: 114.462931, t:  0.7, at: -3.4, h: 70, w:  9.8, wd:  23, p: 1038.6, wx: '阴',       minor: true },
@@ -41,7 +41,8 @@ export const STATIONS = [
   { code: '130132', name: '元氏县',   lat: 37.762514, lon: 114.526180, t:  1.4, at: -3.4, h: 64, w: 13.8, wd:  26, p: 1038.1, wx: '阴' },
   { code: '130133', name: '赵县',     lat: 37.754341, lon: 114.775362, t:  1.4, at: -3.2, h: 67, w: 13.4, wd:  26, p: 1038.0, wx: '阴' },
   { code: '130183', name: '晋州市',   lat: 38.027478, lon: 115.044886, t:  0.6, at: -4.1, h: 71, w: 13.9, wd:  34, p: 1038.2, wx: '多云' },
-  { code: '130184', name: '新乐市',   lat: 38.344768, lon: 114.685780, t: -0.6, at: -5.0, h: 67, w: 10.2, wd:  39, p: 1038.9, wx: '阴' }
+  { code: '130184', name: '新乐市',   lat: 38.344768, lon: 114.685780, t: -0.6, at: -5.0, h: 67, w: 10.2, wd:  39, p: 1038.9, wx: '阴' },
+  { code: '130181', name: '辛集市',   lat: 37.929040, lon: 115.217450, t:  0.4, at: -4.3, h: 72, w: 13.2, wd:  33, p: 1038.2, wx: '多云' }
 ]
 
 /** 逐档全市统计（17:30 → 19:15，共 8 档） */

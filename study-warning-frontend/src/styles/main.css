@@ -505,7 +505,7 @@ header:after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:30px
 .tl.now .tm{color:#f0fffb;font-size:12px}
 .tl.now .vv{color:#8ff0df}
 
-/* 预报档位（时间轴切到「预报」时，从实况 15 分钟档换成逐日预报档） */
+/* 预报档位（时间轴切到「预报」时，从实况整点档换成逐日预报档） */
 .tl-fc{min-width:78px}
 .tl-fc .tm{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--muted)}
 .tl-fc .tm i{font-style:normal;font-size:9.5px;color:var(--dim);letter-spacing:.2px}

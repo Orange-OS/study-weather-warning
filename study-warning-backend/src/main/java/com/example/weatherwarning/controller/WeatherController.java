@@ -41,7 +41,7 @@ public class WeatherController {
     /**
      * 最新实况，例如 /api/weather/current?locationCode=130125
      * <p>limit 控制返回条数（默认 50）：前端按档位切历史时需要一次拿到多档，
-     * 21 个点位 × N 档，取 800 约覆盖 38 个档位（≈9.5 小时）。</p>
+     * 22 个点位 × N 档，取 800 约覆盖 36 个档位（≈9 小时）。</p>
      */
     @GetMapping("/current")
     public List<WeatherCurrent> current(@RequestParam(required = false) String locationCode,

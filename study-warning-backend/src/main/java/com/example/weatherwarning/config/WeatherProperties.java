@@ -38,10 +38,11 @@ public class WeatherProperties {
         /** 是否启用定时任务 */
         private boolean enabled = true;
         /**
-         * 实况抓取 cron。上游 current 为 15 分钟一档，按 15 分钟对齐，
-         * 比这更快只会重复 upsert 同一档数据。
+         * 实况抓取 cron。只取整点档。
+         * <p>上游 current 虽按 15 分钟出档，但接口每天有 1000 次调用上限：22 个点位按 15 分钟抓
+         * 是 96 轮 = 2112 次/天，必超；整点抓 24 轮 = 528 次/天，与预报 88 次合计约 616 次/天。</p>
          */
-        private String currentCron = "0 0/15 * * * ?";
+        private String currentCron = "0 0 * * * ?";
         /**
          * 预报抓取 cron。模式预报每天只更新约 4 次（约 03/09/15/21 UTC 跑批，
          * 出数滞后 1~3 小时），北京时间取跑批后 40 分，每天 4 次足够。

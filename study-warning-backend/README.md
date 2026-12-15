@@ -39,13 +39,15 @@ GET https://api.open-meteo.com/v1/forecast
 | `weather_location` | **采集地点配置（点位来源）** | `uk_code (code)` |
 | `weather_current` | 天气实况快照 | `uk_loc_time (location_code, data_time)` |
 | `weather_daily` | 逐日预报 | `uk_loc_date (location_code, forecast_date)` |
+| `weather_grid_source` | **网格数据源 + 抓取配置**（地址/要素/步长/调度） | `uk_source_code (source_code)` |
+| `weather_grid_file` | 网格文件台账（同起报多时效多要素合并为一个文件） | `uk_source_init (source_id, init_time)` |
 
 > 原先的 `weather_grid` / `weather_grid_forecast` 两张表已随格点场下线移除（2026-12-15），
 > `schema.sql` 不再建这两张表；线上如需清理：
 > `DROP TABLE IF EXISTS weather_grid_forecast; DROP TABLE IF EXISTS weather_grid;`
 
 建库建表脚本：[`src/main/resources/db/schema.sql`](src/main/resources/db/schema.sql)
-点位初始化脚本：[`src/main/resources/db/init-shijiazhuang.sql`](src/main/resources/db/init-shijiazhuang.sql)（石家庄市 21 个区县）
+点位初始化脚本：[`src/main/resources/db/init-shijiazhuang.sql`](src/main/resources/db/init-shijiazhuang.sql)（石家庄市 22 个区县，含省直管辛集市）
 
 ```bash
 mysql -uroot -p123456 --default-character-set=utf8mb4 < src/main/resources/db/schema.sql
@@ -79,7 +81,68 @@ UPDATE weather_location SET sort_no = 5 WHERE code = '130102';
 | `enabled` | `1` 启用 / `0` 停用 |
 | `sort_no` | 采集顺序 |
 
-当前点位：石家庄市 **8 区 + 11 县 + 2 县级市 = 21 个**（辛集市 130181 自 2013 年起为河北省直管，不计入）。
+当前点位：石家庄市 **8 区 + 11 县 + 3 县级市 = 22 个**。
+
+其中辛集市 130181 自 2013 年起为河北省直管县级市，行政上不由石家庄市直接管辖，但统计用区划代码仍列在 130100 下，
+前端 DataV 边界数据（`130100_full`）也把辛集计入，为保持「地图边界 = 采集点位」一一对应，这里一并采集。
+
+## 网格文件下载（ECMWF GRIB2）
+
+取代原 Open-Meteo 格点场：直接从 ECMWF 开放数据下载 GRIB2，**同一起报的多个时效、多个要素在落盘前就拼成一个文件**，
+台账一行对应一个文件，后续本地解析只读一个入口。
+
+### 目录与命名（实测口径）
+
+```
+[ROOT]/{yyyymmdd}/{HH}z/{model}/{resol}/{stream}/{yyyymmddHH}0000-{step}h-{stream}-{type}[-{sfc|pl}].{grib2|index}
+
+https://data.ecmwf.int/forecasts/20261215/00z/ifs/0p25/oper/20261215000000-24h-oper-fc.grib2
+https://data.ecmwf.int/forecasts/20261215/00z/ifs/0p25/oper/20261215000000-24h-oper-fc.index   ← 场的字节区间
+https://data.ecmwf.int/forecasts/20261215/00z/ifs/0p1/oper/20261215000000-0h-oper-fc-sfc.grib2  ← 0.1° 分层
+```
+
+- 每个 grib2 旁边有同名 `.index`（JSON Lines，一行一个场，含 `_offset`/`_length`）：既用来判断起报是否发布完整，也用来按要素做 Range 下载。
+- 0.25° 一步一个合并文件；0.1° 拆 `-sfc` / `-pl` 且晚 2 小时发布。
+- `step=0` 的累积量是 224 字节空占位场，按要素过滤时直接丢弃。
+
+### 两张表怎么分工
+
+| 表 | 放什么 | 为什么要拆 |
+|---|---|---|
+| `weather_grid_source` | 源 + 配置：base_url、model、resolution、stream、data_type、init_hours、steps_spec、param_codes、poll_cron、retention_days | 后面还要接集合概率、AIFS、别家厂商，**接新源只插一行**，代码与配置都不用动 |
+| `weather_grid_file` | 台账：source_id、init_time（UTC）、时效范围、场数、文件路径/大小/SHA-256、状态 | 一行 = 一个合并文件；`uk_source_init` 保证同一轮重跑不会产生重复文件 |
+
+### 一轮任务做什么
+
+```
+GridScheduleRegistry（读表注册 cron，改 poll_cron 一分钟内生效，不重启）
+        │
+        ▼
+GridDownloadService
+  1. 按 lookback_hours 回溯候选起报（UTC，按 init_hours 过滤），从新到旧探活
+  2. 末时效索引存在 ⇒ 该起报已发布完整，作为本轮目标
+  3. 台账已有 READY 且文件还在 ⇒ 跳过（定时任务可以随便重跑）
+  4. 落一行 DOWNLOADING → GribMerger 合并（按 param_codes 做 Range 下载）→ 置 READY
+     失败置 FAILED 留 error_msg，下一轮自动重试
+  5. 按 retention_days 清理过期文件与台账行
+```
+
+合并方式是把 GRIB2 消息按「时效升序」顺序写进同一个文件（GRIB2 本身支持多消息），
+ecCodes / wgrib2 / NetCDF-Java 都能直接按 step 读。要素过滤时相邻字节区间会合并成连续段，减少请求数。
+
+### 接一个新源
+
+```sql
+-- 集合概率产品：文件名里时效固定为 240/360，所以 steps_spec 就写 *:240
+INSERT INTO weather_grid_source
+(source_code, source_name, source_type, enabled, base_url, model, resolution, stream, data_type,
+ level_files, init_hours, steps_spec, param_codes, poll_cron, retention_days, priority)
+VALUES ('ECMWF_IFS_ENFO_EP', 'ECMWF 集合概率 0.25°', 'ECMWF_OPEN_DATA', 1,
+        'https://data.ecmwf.int/forecasts', 'ifs', '0p25', 'enfo', 'ep',
+        '', '0,6,12,18', '*:240', 'tp,10fg6,2t', '0 50 5,11,17,23 * * ?', 3, 90);
+```
+
+`param_codes` 置空（或写 `*`）即该文件全量要素；0.1° 源把 `resolution` 改成 `0p1`、`level_files` 改成 `sfc,pl`。
 
 ## 格点场（网格数据）· 已下线
 
@@ -92,8 +155,8 @@ UPDATE weather_location SET sort_no = 5 WHERE code = '130102';
 > 网格数据后续改为**下载 ECMWF 网格文件（GRIB）后本地解析**，届时重新设计表与接口。
 > 下文保留作为历史实现记录。
 
-除了「21 个区县各一个值」，还需要「整片区域每 5km 一个值」来画连续色斑。这就是格点场，和点位是两条独立链路：
-点位每分钟都不便宜（21 个请求），格点一次就是十几批请求、几十万字符的场数据，频率和存储形态完全不同，
+除了「22 个区县各一个值」，还需要「整片区域每 5km 一个值」来画连续色斑。这就是格点场，和点位是两条独立链路：
+点位每分钟都不便宜（22 个请求），格点一次就是十几批请求、几十万字符的场数据，频率和存储形态完全不同，
 所以**单独一张表、单独一条 cron、单独一组接口**。
 
 ### 抓取方式：多坐标批量请求
@@ -291,31 +354,29 @@ weather:
     forecast-days: 7
   task:
     enabled: true             # false 关闭定时任务
-    current-cron: "0 0/15 * * * ?"            # 实况：每 15 分钟（上游 15 分钟一档）
+    current-cron: "0 0 * * * ?"               # 实况：每小时整点（21 点 × 24 轮 = 504 次/天）
     forecast-cron: "0 40 4,10,16,22 * * ?"    # 预报：每天 4 次
     zone: Asia/Shanghai
     run-on-startup: true      # 启动先跑一次，便于验证
-  grid:                       # 格点场（网格数据），见上一节
+  grid:                       # 网格文件下载（ECMWF GRIB2），见「网格文件下载」一节
     enabled: true
-    step: 0.05                # 格距（度）≈ 5km → 40×28 = 1120 点
-    chunk-size: 100           # 单批坐标数 → 每轮 12 批请求
-    batch-interval-ms: 7000   # 批间间隔：实测 1.2s 会撞 429 限流，7s 稳定（一轮约 2 分钟）
-    rate-limit-wait-ms: 61000 # 撞到 429 后等满一个限流窗口再重试，不当普通重试
-    rate-limit-retry: 2       # 一轮里最多因限流等待几次
-    cron: "0 5 * * * ?"       # 每小时第 5 分，错开点位任务
-    retention-days: 3
-    run-on-startup: false     # 12 批请求会拖慢启动，默认关
-    startup-delay-ms: 90000   # 打开上一项时先等 90s，让点位启动同步先跑完
-    forecast:                 # 格点预报，见「格点预报」一节
-      enabled: true
-      variables: [temperature_2m, precipitation]
-      forecast-days: 2        # 48 个逐时次
-      step-hours: 3           # 抽稀到逐 3 小时
-      cron: "0 20 3,9,15,21 * * ?"
-      retention-days: 2
+    root-dir: data/grid              # 合并后文件的落盘根目录
+    connect-timeout: 15000           # 毫秒
+    read-timeout: 180000             # 毫秒，单次请求可能几十 MB
+    max-retry: 3
+    retry-backoff-ms: 3000
+    default-cron: "0 30 5,11,17,23 * * ?"   # 表里没写 poll_cron 时的兜底
+    zone: Asia/Shanghai
+    run-on-startup: false            # 一轮几百 MB，默认不在启动时拉
+    reconcile-interval-ms: 60000     # 与 weather_grid_source 对账间隔
+    max-concurrent-source: 2
 ```
 
-实况与预报是两条独立任务：上游 `current` 为 15 分钟一档，`daily` 每天仅 4 次跑批，频率差一个数量级，
+> 抓哪个源、抓哪些要素、步长口径、调度 cron、保留期都在表 `weather_grid_source` 里，
+> 配置文件只留进程级参数（超时/重试/落盘根目录）。
+
+实况与预报是两条独立任务：实况只取整点档（按 15 分钟抓就是 21 × 96 = 2016 次/天，超出接口每天 1000 次的预算），
+`daily` 每天仅 4 次跑批，频率差一个数量级，
 因此拆成两个 `@Scheduled` 方法、两条 cron、两个独立事务（详见 [`WeatherSyncTask`](src/main/java/com/example/weatherwarning/task/WeatherSyncTask.java)）。
 只想停其中一个时，把对应 cron 设为 `"-"`（Spring 的 `CRON_DISABLED`）即可。
 
@@ -370,7 +431,9 @@ com.example.weatherwarning
 ├── WeatherWarningApplication   @EnableScheduling + @MapperScan
 ├── config/WeatherProperties    weather.* 配置绑定（api / task；点位不在配置里）
 ├── config/RestTemplateConfig   RestTemplate + 超时
+├── config/GridProperties       weather.grid.* 进程级参数（源配置在表里）
 ├── client/OpenMeteoClient      调接口，失败按 max-retry 重试（1s、2s 退避）
+├── client/EcmwfGridClient      ECMWF 开放数据：探活 / 读 .index / Range 下载（原生 HttpURLConnection）
 ├── client/OpenMeteoGridClient  格点多坐标分批抓取（数组/对象两种响应都兼容）
 ├── dto/OpenMeteoResponse       响应体（@JsonProperty 映射蛇形字段）
 ├── convert/WeatherConverter    响应 → 实体（纯函数，可单测）
@@ -384,14 +447,19 @@ com.example.weatherwarning
 ├── service/WeatherDataWriter   单地点独立事务（REQUIRES_NEW）
 ├── service/WeatherSyncService  遍历数据库点位编排，单地点失败不中断整轮
 ├── service/GridSyncService     格点编排：生成网格 → 抓取 → 展开成场 → 统计 → 写库 → 清理
+├── service/GribMerger          GRIB2 合并：同起报多时效多要素 → 一个文件（含 SHA-256）
+├── service/GridDownloadService 网格编排：选最新完整起报 → 合并落盘 → 台账幂等 → 过期清理
 ├── service/GridQueryService    格点只读查询（最新场 / 时次 / 要素）
 ├── service/ForecastGridSyncService   格点预报编排：时次筛选 → 展开成场 → 起报/时效 → 写库
 ├── service/ForecastGridQueryService  格点预报只读查询（最早未来时次 / 指定时次 / 时次列表）
-├── task/WeatherSyncTask        @Scheduled 定时任务（syncCurrent 15 分钟 / syncForecast 4 次每日）
+├── task/WeatherSyncTask        @Scheduled 定时任务（syncCurrent 整点 1 次 / syncForecast 4 次每日）
 ├── task/GridSyncTask           @Scheduled 格点任务（默认每小时第 5 分）
+├── schedule/GridScheduleRegistry  读 weather_grid_source 注册 cron，改表一分钟内生效
 ├── task/ForecastGridSyncTask   @Scheduled 格点预报任务（默认 03/09/15/21 点的 20 分）
 ├── runner/StartupSyncRunner    启动即跑一次（可关闭）
 ├── runner/GridStartupRunner    启动即采一轮格点（默认关闭）
+├── runner/StartupGridRunner    启动即跑一轮网格下载（默认关闭，weather.grid.run-on-startup）
+├── util/GridStepSpec           步长公式解析（*:0-144/3,150-360/6;6:0-90/3）
 ├── runner/ForecastGridStartupRunner 启动即采一轮格点预报（默认关闭）
 └── controller/                只读查询接口（WeatherController / GridController）
 ```
@@ -403,7 +471,8 @@ com.example.weatherwarning
 3. **数组越界防护**：`daily.*` 各数组长度可能不一致，按最短长度截断并 WARN。
 4. **事务边界**：每个地点一个 `REQUIRES_NEW` 事务，避免一个地点失败污染整轮。
 5. **点位数据库驱动**：`weather_location` 每轮实时读取，增删停用点位无需改代码、无需重启。
-6. **限流**：21 个点位 ×（实况 96 轮 + 预报 4 轮）≈ 2100 次/天，远低于 Open-Meteo 免费额度（约 1 万/天）。
+6. **限流**：实况只取整点档，22 个点位 ×（实况 24 轮 + 预报 4 轮）≈ 616 次/天，在 1000 次/天的调用预算内。
+   若改成 15 分钟抓，实况就是 96 轮、全天 2200 次，直接超预算 2 倍。
 7. **格点场与点位解耦**：单独表、单独 cron、单独接口；单批抓取失败只跳过该批（点缺测），
    全轮一个有效点都没有才判失败；每轮结束顺手清理过期场次，避免 `weather_grid` 无限增长。
 8. **色斑不在后端画**：后端只给「元数据 + 一维场」，插值、配色、行政区裁剪都在前端 canvas 里做，
@@ -425,6 +494,7 @@ mvn test
 - `WeatherCodeEnumTest`：天气码映射与未知码兜底
 - `WeatherConverterTest`：用真实响应 fixture `src/test/resources/open-meteo-sample.json` 验证字段解析、数组不等长截断、缺失节点异常
 - `GridSpecTest`：网格尺寸/边界/下标可逆、非法参数拦截、场统计忽略缺测
+- `GridStepSpecTest`：ECMWF 步长公式（00/12z 85 步到 360h、06/18z 31 步到 90h、空配置兜底、非法公式拦截）
 - `GridSyncServiceTest`：mock 掉 HTTP 与 Mapper，验证「点 → 场 → 统计 → 每要素一行」「全缺测不写库」「未知要素只告警」
 - `ForecastGridSyncServiceTest`：时次筛选（未来 + 抽稀）、每要素每时次一行、时效计算、全缺测不写库、开关关闭不请求上游
 - `WeatherSyncIT`：真实联网 + 真实入库，默认 `@Disabled`，需要时手动开启

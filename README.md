@@ -16,11 +16,11 @@ study-weather-warning/
 Open-Meteo /v1/forecast
         │
         ├─ WeatherSyncTask
-        │    ├─ 实况：每 15 分钟（cron 0 0/15 * * * ?）
+        │    ├─ 实况：每小时整点（cron 0 0 * * * ?）
         │    └─ 预报：每天 4 次（cron 0 40 4,10,16,22 * * * ?）
         ▼
 MySQL  weather_warning
-        ├─ weather_location   点位配置（21 个石家庄区县，数据库驱动）
+        ├─ weather_location   点位配置（22 个石家庄区县，数据库驱动）
         ├─ weather_current    实况快照，按 (location_code, data_time) 幂等
         └─ weather_daily      逐日预报，按 (location_code, forecast_date) 幂等
         │

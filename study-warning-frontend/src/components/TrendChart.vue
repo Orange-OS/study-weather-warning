@@ -59,7 +59,7 @@ const visibleLabels = computed(() =>
       <span class="bar"></span>
       <h3>全市气温趋势</h3>
       <span class="sub">{{ series.length }} 档</span>
-      <span class="tail">逐 15 分钟档</span>
+      <span class="tail">逐整点档</span>
     </div>
     <div class="trend">
       <div class="axis">平均气温 ℃</div>

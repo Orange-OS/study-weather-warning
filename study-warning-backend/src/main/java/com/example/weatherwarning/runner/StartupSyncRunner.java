@@ -15,7 +15,9 @@ import org.springframework.stereotype.Component;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-@ConditionalOnProperty(prefix = "weather.task", name = "run-on-startup", havingValue = "true")
+// 同时要求 weather.task.enabled=true：任务 Bean 在 enabled=false 时不存在，
+// 只判 run-on-startup 会让「关任务但留启动自检」直接启动失败
+@ConditionalOnProperty(prefix = "weather.task", name = {"enabled", "run-on-startup"}, havingValue = "true")
 public class StartupSyncRunner implements ApplicationRunner {
 
     private final WeatherSyncTask weatherSyncTask;

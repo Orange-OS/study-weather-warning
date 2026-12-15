@@ -120,7 +120,7 @@ watch(() => props.forecast.length, () => nextTick(scrollToLatest))
       </div>
 
       <div class="tl-next">
-        下一轮采集<b>{{ meta.nextRun }}</b><br />间隔 15 分钟
+        下一轮采集<b>{{ meta.nextRun }}</b><br />间隔 1 小时
       </div>
     </div>
 

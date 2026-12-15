@@ -55,13 +55,35 @@ weather:
     forecast-days: 7           # 逐日预报天数
   task:
     enabled: true
-    # 实况：上游 current 为 15 分钟一档，按 15 分钟对齐，再快只会重复 upsert 同一档
-    current-cron: "0 0/15 * * * ?"
+    # 实况：只取整点档。22 个点位若按 15 分钟抓是 96 轮 = 2112 次/天，超出接口 1000 次/天预算；
+    # 整点抓 24 轮 = 528 次/天，加预报 88 次合计约 616 次/天，余量留给重试与启动同步
+    current-cron: "0 0 * * * ?"
     # 预报：模式预报每天约 4 次跑批（约 03/09/15/21 UTC，出数滞后 1~3 小时），
     # 北京时间取跑批后 40 分，每天 4 次
     forecast-cron: "0 40 4,10,16,22 * * ?"
     zone: Asia/Shanghai
     run-on-startup: true       # 启动先跑一次，便于验证
+
+  # ----------------------------------------------------------
+  # 网格文件下载（ECMWF 开放数据 GRIB2）
+  # ----------------------------------------------------------
+  # 抓哪个源、抓哪些要素、步长口径、调度 cron、保留期，全部在表 weather_grid_source 里，
+  # 这里只管进程级参数：落盘根目录、超时、重试、对账间隔。
+  # 接新源：往 weather_grid_source 插一行（改 poll_cron 会在一分钟内自动生效，无需重启）。
+  # 停掉整条链路：weather.grid.enabled = false。
+  grid:
+    enabled: true
+    root-dir: data/grid            # 合并后文件的落盘根目录（相对启动目录）
+    connect-timeout: 15000         # 毫秒
+    read-timeout: 180000           # 毫秒，单次请求可能几十 MB
+    max-retry: 3                   # 失败重试次数（含首次共 3 次）
+    retry-backoff-ms: 3000         # 第 n 次失败后等待 n * backoff
+    default-cron: "0 30 5,11,17,23 * * ?"   # 表里没写 poll_cron 时的兜底
+    zone: Asia/Shanghai
+    run-on-startup: false          # 启动先跑一轮（调试用）
+    reconcile-interval-ms: 60000   # 与 weather_grid_source 对账间隔
+    max-concurrent-source: 2       # 同时跑几个数据源
+
   # ----------------------------------------------------------
   # 格点场（网格数据）已下线
   # ----------------------------------------------------------
