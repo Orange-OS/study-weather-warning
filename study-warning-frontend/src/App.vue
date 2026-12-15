@@ -26,8 +26,6 @@ const meta = ref({ ...META, live: false })
 const hiddenStations = ref([])
 /** 已入库的格点场次（倒序），用于在实况轴上标出色斑时次 */
 const gridTimes = ref([])
-/** 放大地图：地图占满中间一列（时间轴让位），头部与左右面板不动 */
-const mapMax = ref(false)
 /** 预报模式下选中的预报日（MM-DD） */
 const forecastDay = ref('')
 const ready = ref(false)
@@ -125,7 +123,7 @@ onBeforeUnmount(() => {
     <div class="stage" :style="{ width: stageWidth + 'px', transform: `scale(${scale})` }">
       <div class="bg"></div>
 
-      <div class="screen" :class="{ 'map-full': mapMax }">
+      <div class="screen">
         <HeaderBar :meta="meta" :stations="viewStations" :live="!!meta.live" />
 
         <div class="body">
@@ -147,7 +145,6 @@ onBeforeUnmount(() => {
               :stations="viewStations"
               :meta="meta"
               :hidden-codes="hiddenStations"
-              @max-change="mapMax = $event"
             />
             <TimelineBar
               :series="series"

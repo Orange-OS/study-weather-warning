@@ -391,25 +391,6 @@ header:after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:30px
 .mapwrap.is-full{position:absolute;left:16px;right:16px;top:96px;bottom:16px;z-index:40;
   box-shadow:0 0 0 1px rgba(94,234,212,.38),0 26px 80px rgba(0,0,0,.72)}
 
-/*
- * 地图全屏（背景层）：地图铺满整个屏幕并沉到最底层，
- * 头部 / 左列 / 右列 / 时间轴的位置与尺寸全部保持不变，照旧浮在地图之上。
- */
-.screen.map-full header{position:relative;z-index:6;
-  background:linear-gradient(180deg,rgba(4,10,16,.86),rgba(4,10,16,.24) 72%,transparent)}
-.screen.map-full .col.left,.screen.map-full .col.right{position:relative;z-index:5}
-.screen.map-full .col.mid>.panel{grid-row:2}
-.screen.map-full .mapwrap.is-max{position:fixed;left:0;right:0;top:0;bottom:0;z-index:0;
-  border:0;border-radius:0;box-shadow:none}
-/* 地图铺满后它自己的操作栏会落到右列底下，挪到左右两列之间的空档里，保证点得到 */
-.screen.map-full .mapwrap .map-rail{right:440px}
-.screen.map-full .mapwrap .map-tools{top:104px;right:440px}
-/* 地图自带的浮层卡片会从半透明面板后面透出来，全屏时收起（信息在左右面板里都有） */
-.screen.map-full .mapwrap .map-title,
-.screen.map-full .mapwrap .map-card,
-.screen.map-full .mapwrap .map-legend,
-.screen.map-full .mapwrap .map-clock,
-.screen.map-full .mapwrap .map-scale{display:none}
 .map-card .cap{font-size:10.5px;color:var(--cyan);letter-spacing:1.6px}
 .map-card .nm{font-size:17px;color:#eefbff;margin-top:3px;letter-spacing:1px}
 .map-card .big{display:flex;align-items:flex-end;gap:8px;margin-top:8px}

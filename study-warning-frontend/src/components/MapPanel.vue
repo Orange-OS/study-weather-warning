@@ -1,7 +1,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import maplibregl from 'maplibre-gl'
-import { Grid, FullScreen, Picture, Histogram, RefreshLeft, Location, Expand, Fold } from '@element-plus/icons-vue'
+import { Grid, FullScreen, Picture, Histogram, RefreshLeft, Location } from '@element-plus/icons-vue'
 import WeatherIcon from './WeatherIcon.vue'
 import DistrictForecastDialog from './DistrictForecastDialog.vue'
 import GridLegend from './GridLegend.vue'
@@ -22,7 +22,7 @@ const props = defineProps({
  * 地图展示模式上报：色斑开启 = 看的是格点预报场，底部时间轴相应切成预报档位。
  * 取值 'forecast' | 'observed'。
  */
-const emit = defineEmits(['mode-change', 'max-change'])
+const emit = defineEmits(['mode-change'])
 
 /** 矢量瓦片根地址：由 nginx 反代到 martin，形如 http://host/tiles/ */
 const TILE_BASE = new URL('tiles/', window.location.href).href
@@ -151,11 +151,6 @@ const forecastTarget = ref(null)
 const expanded = ref(false)
 
 function toggleExpand() {
-  // 放大态下点「全屏」视为退出放大，避免出现「点了没反应」
-  if (maxed.value) {
-    toggleMax()
-    return
-  }
   expanded.value = !expanded.value
   // 容器尺寸变化后必须让 MapLibre 重新测量画布；再按新尺寸把市域重新铺满
   afterContainerResize()
@@ -180,24 +175,6 @@ function afterContainerResize() {
       }, 600)
     })
   })
-}
-
-/**
- * 放大地图：只把地图撑满中间这一列（占掉下方时间轴那 94px），
- * 头部、左侧面板、右侧面板全部原样不动 —— 布局由 App 调整，这里只上报状态。
- */
-const maxed = ref(false)
-
-function toggleMax() {
-  // 全屏背景态与「铺满主区域」互斥，避免两套定位打架
-  if (!maxed.value && expanded.value) expanded.value = false
-  maxed.value = !maxed.value
-  emit('max-change', maxed.value)
-  afterContainerResize()
-}
-
-function onKeydown(e) {
-  if (e.key === 'Escape' && maxed.value) toggleMax()
 }
 
 const legend = computed(() => {
@@ -654,15 +631,11 @@ onMounted(() => {
   // 运维/排障句柄
   window.__meteoMap = map.value
 
-  // 沉浸模式下按 Esc 退出
-  window.addEventListener('keydown', onKeydown)
-
   loadGridField()
 })
 
 onBeforeUnmount(() => {
   alive = false
-  window.removeEventListener('keydown', onKeydown)
   cancelAnimationFrame(resizeRaf)
   resizeObserver?.disconnect()
   gridOverlay?.remove()
@@ -673,7 +646,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="mapwrap" :class="{ 'is-full': expanded, 'is-max': maxed }">
+  <div class="mapwrap" :class="{ 'is-full': expanded }">
     <div id="map" ref="mapEl"></div>
     <div class="map-grid"></div>
     <div class="map-veil"></div>
@@ -779,21 +752,6 @@ onBeforeUnmount(() => {
         @click="stationsOn = !stationsOn"
       >
         <el-icon><Location /></el-icon>
-      </el-button>
-
-      <span class="rail-sep"></span>
-
-      <el-button
-        class="map-tool"
-        :class="{ 'is-on': maxed }"
-        circle
-        :title="maxed ? '还原地图（Esc）' : '放大地图：铺满中间一列（左右面板不动）'"
-        @click="toggleMax"
-      >
-        <el-icon>
-          <Fold v-if="maxed" />
-          <Expand v-else />
-        </el-icon>
       </el-button>
 
       <el-button class="map-tool" circle title="复位视野（市域铺满）" @click="resetView">
