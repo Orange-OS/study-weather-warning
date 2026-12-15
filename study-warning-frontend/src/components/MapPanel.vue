@@ -113,11 +113,36 @@ const stationsTitle = computed(() =>
 const CITY_BBOX = { west: 113.525, south: 37.435, east: 115.483, north: 38.763 }
 
 /**
- * 默认缩放微调（相对「市域刚好铺满可视区」的等级）：
- *   负值 = 视野更宽，市域四周留出边距、能看到一点周边；正值 = 更聚焦市域。
- * 取 -0.55：铺满时区县会贴边，退半级后四周有呼吸空间。
+ * 默认缩放等级 = 「市域刚好铺满可视区」的实测等级 + 偏移。
+ *   负值 = 视野更宽：市域四周留白、能看到一点周边县市；
+ *   正值 = 更聚焦：市域贴边，超过 +0.5 后轮廓会被裁掉。
+ * 首屏、复位视野、全屏/窗口尺寸变化后统一走这一个值，改这里就是改默认视野。
+ * 线上临时试算不用改代码：地址栏加 ?zoomBias=-0.8（范围 -3 ~ 3）。
+ *
+ * 实测参考（1920×953 视口，铺满档 ≈ 8.45 级）：
+ *   0     → ≈8.45，市域顶到上下留白，与设计稿一致（当前取值）
+ *   -0.5  → ≈7.95，四周明显留白、露出周边县市
+ *   +0.3  → ≈8.75，区县更聚焦，北侧行唐县开始贴顶
  */
-const ZOOM_BIAS = -0.1
+const DEFAULT_ZOOM_BIAS = 0
+
+/** 默认缩放偏移的落地区间（防止误调把市域整块挤出可视区） */
+const ZOOM_BIAS_RANGE = { min: -3, max: 3 }
+
+/** 取景完成后的绝对等级上下限：min 保住底图瓦片不糊，max 保住区县不被过度放大 */
+const ZOOM_LIMIT = { min: 5, max: 10 }
+
+/** 首屏中心（石家庄市中心），仅作 fitToCity 之前的落脚点 */
+const INITIAL_CENTER = [114.514, 38.042]
+const INITIAL_ZOOM = 9.2
+
+/** 生效的缩放偏移：地址栏 ?zoomBias= 优先，其次 DEFAULT_ZOOM_BIAS */
+const ZOOM_BIAS = (() => {
+  const raw = new URLSearchParams(window.location.search).get('zoomBias')
+  const parsed = Number.parseFloat(raw)
+  if (!Number.isFinite(parsed)) return DEFAULT_ZOOM_BIAS
+  return Math.min(ZOOM_BIAS_RANGE.max, Math.max(ZOOM_BIAS_RANGE.min, parsed))
+})()
 
 const mapEl = ref(null)
 const map = shallowRef(null)
@@ -238,7 +263,7 @@ let resizeRaf = 0
  * 把市域装进可视区：用 map.project 量像素后迭代收敛，再套 ZOOM_BIAS。
  * （不用投影公式：MapLibre 的 fitBounds padding 在此版本会多算一倍，公式口径也容易偏）
  */
-function fitToCity(m, padding = { top: 72, bottom: 68, left: 66, right: 66 }, maxZoom = 10) {
+function fitToCity(m, padding = { top: 72, bottom: 68, left: 66, right: 66 }, maxZoom = ZOOM_LIMIT.max) {
   const { west, south, east, north } = CITY_BBOX
   const el = m.getContainer()
   const availW = Math.max(160, el.clientWidth - padding.left - padding.right)
@@ -256,9 +281,9 @@ function fitToCity(m, padding = { top: 72, bottom: 68, left: 66, right: 66 }, ma
     m.jumpTo({ zoom: m.getZoom() - Math.log2(ratio) })
   }
 
-  // 套用默认缩放微调（负值 = 视野更宽），并夹在合理区间
+  // 套用默认缩放偏移（负值 = 视野更宽），并夹在合理区间
   const fitted = m.getZoom()
-  m.jumpTo({ zoom: Math.min(maxZoom, Math.max(5, fitted + ZOOM_BIAS)) })
+  m.jumpTo({ zoom: Math.min(maxZoom, Math.max(ZOOM_LIMIT.min, fitted + ZOOM_BIAS)) })
 }
 
 /** 复位视野：把市域重新铺满可视区（等同首屏取景），并清掉旋转/俯仰 */
@@ -505,8 +530,8 @@ onMounted(() => {
         { id: 'base', type: 'raster', source: 'base', paint: BASEMAPS[basemapKey.value].paint }
       ]
     },
-    center: [114.514, 38.042],
-    zoom: 9.2,
+    center: INITIAL_CENTER,
+    zoom: INITIAL_ZOOM,
     attributionControl: false
   })
 
