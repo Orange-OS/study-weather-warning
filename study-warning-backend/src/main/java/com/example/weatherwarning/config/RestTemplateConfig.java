@@ -24,27 +24,4 @@ public class RestTemplateConfig {
                 .setReadTimeout(Duration.ofMillis(properties.getApi().getReadTimeout()))
                 .build();
     }
-
-    /**
-     * 格点场专用：一次多点、响应体大，读超时按 weather.grid.read-timeout 单独放宽。
-     */
-    @Bean
-    public RestTemplate gridRestTemplate(RestTemplateBuilder builder) {
-        return builder
-                .setConnectTimeout(Duration.ofMillis(properties.getGrid().getConnectTimeout()))
-                .setReadTimeout(Duration.ofMillis(properties.getGrid().getReadTimeout()))
-                .build();
-    }
-
-    /**
-     * 格点预报专用：一次请求要拿 48 个时次 × 多个要素，响应体比 current 大一个量级。
-     */
-    @Bean
-    public RestTemplate forecastGridRestTemplate(RestTemplateBuilder builder) {
-        WeatherProperties.Grid.Forecast forecast = properties.getGrid().getForecast();
-        return builder
-                .setConnectTimeout(Duration.ofMillis(forecast.getConnectTimeout()))
-                .setReadTimeout(Duration.ofMillis(forecast.getReadTimeout()))
-                .build();
-    }
 }

@@ -63,63 +63,13 @@ weather:
     zone: Asia/Shanghai
     run-on-startup: true       # 启动先跑一次，便于验证
   # ----------------------------------------------------------
-  # 格点场（网格数据）：整片区域每格距一个值，给前端画色斑/等值面用。
-  # 和点位采集是两条链路：点位是「21 个区县各一个值」，格点是「每 5km 一个值」。
+  # 格点场（网格数据）已下线
   # ----------------------------------------------------------
-  grid:
-    enabled: true
-    # 采集要素（Open-Meteo 字段名）。风向是角度，不做色斑，先入库留给后续风羽/箭头场
-    variables:
-      - temperature_2m
-      - relative_humidity_2m
-      - precipitation
-      - wind_speed_10m
-      - wind_direction_10m
-      - pressure_msl
-    # 网格范围：石家庄市域外框（与前端 CITY_BBOX 一致）
-    bounds:
-      min-lon: 113.525
-      min-lat: 37.435
-      max-lon: 115.483
-      max-lat: 38.763
-    step: 0.05                 # 格距（度），约 5km；市域 40×28 = 1120 点
-    chunk-size: 100            # 单批坐标数 → 每轮 12 批请求
-    connect-timeout: 5000      # 毫秒
-    read-timeout: 20000        # 毫秒，多坐标响应比单点大得多
-    max-retry: 3               # 单批重试次数（含首次）
-    batch-interval-ms: 7000    # 批间间隔：实测 1.2s 会撞上游每分钟限流（429），7s 稳定，一轮约 2 分钟
-    rate-limit-wait-ms: 61000  # 撞到 429 后等满一个限流窗口再重试
-    rate-limit-retry: 2        # 一轮里最多因限流等待几次
-    model: ""                  # 空 = best_match；可填 ecmwf_ifs025 等指定模式
-    zone: Asia/Shanghai        # 决定 current.time 口径（本地时间）
-    cron: "0 5 * * * ?"        # 每小时第 5 分，错开 15 分钟一档的点位任务
-    retention-days: 3          # 场次保留天数，过期每小时清一次
-    run-on-startup: false      # 启动采一轮（12 批请求会拖慢启动，默认关）
-    startup-delay-ms: 90000    # 启动采集前先等 90s，避开点位启动同步的限流窗口
-    # --------------------------------------------------------
-    # 格点预报：独立表 weather_grid_forecast，独立 cron，与上面的实况格点互不影响
-    # --------------------------------------------------------
-    forecast:
-      enabled: true
-      # 先只做气温与降水；6 要素会让行数翻三倍，暂时不需要
-      variables:
-        - temperature_2m
-        - precipitation
-      forecast-days: 2         # 2 天 → 48 个逐时次
-      step-hours: 3            # 抽稀：逐 3 小时一档，未来 24h 约 8 档
-      chunk-size: 100          # 单批坐标数 → 每轮 12 批
-      connect-timeout: 5000
-      read-timeout: 40000      # hourly 响应比 current 大一个量级，单独放宽
-      max-retry: 3
-      batch-interval-ms: 7000  # 同样为避开上游每分钟限流
-      rate-limit-wait-ms: 61000
-      rate-limit-retry: 2
-      model: ""                # 空 = best_match
-      zone: Asia/Shanghai
-      cron: "0 20 3,9,15,21 * * ?"   # 跟随模式跑批；避开实况的第 5 分
-      retention-days: 2        # 只留最近两天的起报
-      run-on-startup: false
-      startup-delay-ms: 180000
+  # 原先 weather.grid / weather.grid.forecast 两套配置驱动 Open-Meteo 多点采集，
+  # 把 40×28 的格点场写进 weather_grid、weather_grid_forecast 两张表，
+  # 由 /api/weather/grid* 只读接口供前端画色斑。
+  # 该链路整体移除（任务、客户端、服务、表、接口一并去掉），
+  # 网格数据后续改为下载 ECMWF 网格文件（GRIB）后本地解析读取。
   # ----------------------------------------------------------
   # 采集地点不再写在配置文件里，改为从数据库表 weather_location 读取
   # 新增/停用点位：改表数据即可，下一轮抓取自动生效，无需重启
