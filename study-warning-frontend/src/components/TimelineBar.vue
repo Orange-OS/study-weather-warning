@@ -95,14 +95,10 @@ watch(() => props.forecast.length, () => nextTick(scrollToLatest))
           >
             <span class="b"></span>
             <span class="tm num">{{ s.tm }}</span>
-            <span class="vv num">{{ s.avg.toFixed(2) }}</span>
           </div>
         </div>
       </div>
 
-      <div class="tl-next">
-        下一轮采集<b>{{ meta.nextRun }}</b><br />间隔 1 小时
-      </div>
     </div>
 
     <!-- 预报档位时间轴 -->
@@ -123,16 +119,11 @@ watch(() => props.forecast.length, () => nextTick(scrollToLatest))
           >
             <span class="b"></span>
             <span class="tm">{{ d.week }}<i>{{ d.date }}</i></span>
-            <span class="vv num"><b class="hi">{{ d.hi.toFixed(1) }}</b> / <b class="lo">{{ d.lo.toFixed(1) }}</b></span>
           </div>
           <div v-if="!days.length" class="tl-empty">暂无预报档位</div>
         </div>
       </div>
 
-      <div class="tl-next">
-        该日预报<b>{{ activeDayInfo ? `${activeDayInfo.hi.toFixed(1)}° / ${activeDayInfo.lo.toFixed(1)}°` : '—' }}</b>
-        <br />共 {{ days.length }} 个预报档位
-      </div>
     </div>
   </div>
 </template>

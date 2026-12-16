@@ -170,7 +170,8 @@ header:after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:30px
    统一写成 minmax(0,1fr)：行高严格等于剩余空间，多出来的内容交给面板内部处理。 */
 .col.left{grid-template-rows:210px minmax(0,1fr) 186px}
 .col.right{grid-template-rows:318px 214px minmax(0,1fr)}
-.col.mid{grid-template-rows:minmax(0,1fr) 158px}
+/* 时间轴面板高度：只保留一行时间刻度，不需要再为温度数值留位置 */
+.col.mid{grid-template-rows:minmax(0,1fr) 82px}
 
 .panel{position:relative;background:linear-gradient(180deg,var(--panel),rgba(7,18,30,.82));
   border:1px solid var(--line);border-radius:10px;min-height:0;display:flex;flex-direction:column}
@@ -465,7 +466,7 @@ header:after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:30px
 
 /* 时间轴只渲染当前模式的一条：实况/预报由地图右侧竖排栏的按钮切换，
    不在这里再放一组 tab，避免底部同时出现两个入口 */
-.timeline{display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:14px;
+.timeline{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:14px;
   align-items:center;padding:3px 18px;flex:1;min-height:0}
 .tl-label{justify-self:start;font-size:11px;color:var(--muted);letter-spacing:1px;line-height:1.5}
 .tl-label b{display:block;font-size:12.5px;color:#d6f5ec;letter-spacing:.6px}
@@ -473,7 +474,7 @@ header:after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:30px
 /* 滚动容器：档位多于可视宽度时可左右拖/滚，滚动条做细 */
 .tl-items{min-width:0;height:100%;overflow-x:auto;overflow-y:hidden;
   scrollbar-width:thin;scrollbar-color:rgba(94,234,212,.35) transparent}
-.tl-items::-webkit-scrollbar{height:4px}
+.tl-items::-webkit-scrollbar{height:3px}
 .tl-items::-webkit-scrollbar-thumb{background:rgba(94,234,212,.32);border-radius:3px}
 .tl-items::-webkit-scrollbar-thumb:hover{background:rgba(94,234,212,.55)}
 .tl-items::-webkit-scrollbar-track{background:transparent}
@@ -485,7 +486,7 @@ header:after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:30px
   background:linear-gradient(90deg,rgba(94,234,212,.12),rgba(94,234,212,.4))}
 
 .tl{position:relative;flex:0 0 auto;min-width:64px;
-  display:flex;flex-direction:column;align-items:center;gap:6px;z-index:1}
+  display:flex;flex-direction:column;align-items:center;gap:5px;z-index:1}
 .tl.clickable{cursor:pointer;padding:0 6px;border-radius:6px;transition:background .16s}
 .tl.clickable:hover{background:rgba(94,234,212,.1)}
 .tl.clickable:hover .b{border-color:rgba(167,243,208,.85);box-shadow:0 0 8px rgba(45,212,191,.5)}
@@ -509,9 +510,6 @@ header:after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:30px
 .tl-fc.now .tm i{color:#a7f3d0}
 .tl-fc.now .vv .hi{color:#ffe0a8}
 .tl-empty{padding:0 14px;font-size:11px;color:var(--dim)}
-.tl-next{justify-self:end;text-align:right;font-size:11px;color:var(--muted);line-height:1.6}
-.tl-next b{color:#ffd88a;font-size:13px;letter-spacing:.5px}
-
 /* ── 右：7 日预报 ─────────────────────── */
 .fc{flex:1;display:grid;grid-template-columns:repeat(7,1fr);gap:6px;padding:0 12px 12px;min-height:0}
 .fcd{position:relative;border-radius:8px;border:1px solid rgba(94,234,212,.12);
