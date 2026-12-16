@@ -46,13 +46,15 @@ GET https://api.open-meteo.com/v1/forecast
 > `schema.sql` 不再建这两张表；线上如需清理：
 > `DROP TABLE IF EXISTS weather_grid_forecast; DROP TABLE IF EXISTS weather_grid;`
 
-建库建表脚本：[`src/main/resources/db/schema.sql`](src/main/resources/db/schema.sql)
-点位初始化脚本：[`src/main/resources/db/init-shijiazhuang.sql`](src/main/resources/db/init-shijiazhuang.sql)（石家庄市 22 个区县，含省直管辛集市）
+**MySQL 全部 SQL 的唯一入口**：[`src/main/resources/db/init-all.sql`](src/main/resources/db/init-all.sql)
+一次跑完建库 + 建表（5 张）+ 网格数据源预置 + 22 个采集点位（含省直管辛集市）+ 历史非整点档清理，幂等可重复执行。
 
 ```bash
-mysql -uroot -p123456 --default-character-set=utf8mb4 < src/main/resources/db/schema.sql
-mysql -uroot -p123456 --default-character-set=utf8mb4 < src/main/resources/db/init-shijiazhuang.sql
+mysql -uroot -p123456 --default-character-set=utf8mb4 < src/main/resources/db/init-all.sql
 ```
+
+按用途拆开的同内容文件（单独执行某一段时用）：`db/schema.sql`（建库建表 + 预置）、
+`db/init-shijiazhuang.sql`（22 个点位）、`db/cleanup-non-hourly-current.sql`（清历史非整点档）。
 
 ## 采集点位（数据库驱动）
 

@@ -7,7 +7,7 @@
 ├── docker-compose.yaml          # 固定镜像 + 两个挂载
 ├── Dockerfile                   # 运行镜像（只装 JRE，不含业务 jar）
 ├── .env                         # 数据库连接、cron
-├── db/                          # schema.sql / init-shijiazhuang.sql
+├── db/                          # init-all.sql（MySQL 总脚本）及拆分版本
 ├── docker/artifacts/
 │   └── study-weather-warning.jar   ← 挂载到容器 /app/app.jar（只读）
 └── logs/
@@ -36,10 +36,9 @@
 ```bash
 ssh -i ~/.ssh/study_vm7 root@192.168.1.8
 cd /opt/study-weather-warning
-docker exec -i study-mysql mysql -uroot -p123456 --default-character-set=utf8mb4 < db/schema.sql
-docker exec -i study-mysql mysql -uroot -p123456 --default-character-set=utf8mb4 < db/init-shijiazhuang.sql
+docker exec -i study-mysql mysql -uroot -p123456 --default-character-set=utf8mb4 < db/init-all.sql
 docker exec study-mysql mysql -uroot -p123456 -e "use weather_warning; show tables; select count(*) from weather_location;"
-# 期望：weather_location / weather_current / weather_daily 三张表，点位 22 条
+# 期望：weather_location / weather_current / weather_daily / weather_grid_source / weather_grid_file 五张表，点位 22 条
 ```
 
 ### 1.2 上传文件（本地执行）

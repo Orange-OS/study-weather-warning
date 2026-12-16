@@ -23,7 +23,7 @@ for (WeatherLocation location : locations) {          // 逐点
 
 > **一轮请求数 = 启用点位数**（`weather_location.enabled = 1` 的行数）
 
-当前启用点位：石家庄 8 区 + 11 县 + 3 县级市（含省直管辛集市）= **22 个**（见 `db/init-shijiazhuang.sql`）。
+当前启用点位：石家庄 8 区 + 11 县 + 3 县级市（含省直管辛集市）= **22 个**（见 `db/init-all.sql` 第 2 部分）。
 
 > 第 2~4 节的历史测算按当时 21 个点位记录，保留原值；按现口径实况整点抓为 22 × 24 = 528 次/天，
 > 加预报 22 × 4 = 88 次，合计 **616 次/天**，仍在 1000 次预算内。
@@ -245,7 +245,7 @@ if (locationService.listEnabled().isEmpty() || !weatherCurrentQueryService.hasTo
 | `task/WeatherSyncTask.java`、`service/WeatherSyncService.java` | 注释改为"整点档、24 轮/天" |
 | `deploy/docker-compose.yaml` | `WEATHER_TASK_CURRENT_CRON` 默认值改为 `0 0 * * * ?` |
 | `src/test/.../config/WeatherPropertiesTest.java` | 新增：每天 24 轮 / 每天 4 轮 / 588 ≤ 1000 / 只落整点 |
-| `src/main/resources/db/cleanup-non-hourly-current.sql` | 新增：清掉历史上 15 分钟档的非整点实况行 |
+| `src/main/resources/db/cleanup-non-hourly-current.sql` | 新增：清掉历史上 15 分钟档的非整点实况行（已并入 `db/init-all.sql` 第 3 部分） |
 | 前端 `api/weather.js` | `nextRun` 由写死的 `'—'` 改为按下一个整点实时算 |
 | 前端 `TimelineBar.vue`、`TrendChart.vue`、`mock.js`、`main.css` | 文案「间隔 15 分钟 / 逐 15 分钟档」→「间隔 1 小时 / 逐整点档」 |
 | `README.md`（根 + 后端） | 数据链路图、配置示例、限流说明同步为整点口径 |
@@ -253,5 +253,5 @@ if (locationService.listEnabled().isEmpty() || !weatherCurrentQueryService.hasTo
 上线注意：
 
 1. 换 jar 后 `docker compose restart weather-warning`，启动同步仍是 `run-on-startup=true`，当天额外 +42 次，不影响预算。
-2. 历史非整点档会让前端时间轴混档，执行一次 `cleanup-non-hourly-current.sql`（先跑里面的 `SELECT COUNT(*)` 看行数）。
+2. 历史非整点档会让前端时间轴混档，执行 `db/init-all.sql` 第 3 部分（或拆分版 `cleanup-non-hourly-current.sql`），先跑里面的 `SELECT COUNT(*)` 看行数。
 3. 之后若要恢复 15 分钟粒度，先做批量化（第 5 节），否则调用量回到 2016 次/天，超预算 2 倍。
