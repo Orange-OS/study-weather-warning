@@ -1,7 +1,9 @@
 <script setup>
 defineProps({
   meta: { type: Object, required: true },
-  live: { type: Boolean, default: false }
+  live: { type: Boolean, default: false },
+  /** 启用的采集点位数，用于「成功 · N/N」展示（不跟着点位显隐变） */
+  stationCount: { type: Number, default: 0 }
 })
 </script>
 
@@ -17,7 +19,7 @@ defineProps({
       <div class="lrow2">
         <span class="k">实况任务</span>
         <el-tag class="st-tag ok" size="small" effect="plain" round>
-          {{ meta.lastCurrentRun }} 成功 · 21/21
+          {{ meta.lastCurrentRun }} 成功 · {{ stationCount }}/{{ stationCount }}
         </el-tag>
       </div>
       <div class="lrow2">

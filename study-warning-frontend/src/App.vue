@@ -20,6 +20,8 @@ const series = ref(SERIES)
 /** 趋势图只画最近 8 档，避免点太密 */
 const trendSeries = computed(() => series.value.slice(-8))
 const forecast = ref(FORECAST)
+/** 全区县逐日预报：{ 'MM-DD': { code: { hi, lo, pp, wx } } }，地图「预报」模式按它着色 */
+const districtDaily = ref({})
 const meta = ref({ ...META, live: false })
 /** 在地图上隐藏的点位（code 列表） */
 const hiddenStations = ref([])
@@ -69,6 +71,7 @@ async function refresh() {
       selectedTime.value = times.value[0] || ''
     }
     if (snap.series?.length) series.value = snap.series
+    if (snap.districtDaily) districtDaily.value = snap.districtDaily
     if (snap.forecast?.length === 7) {
       forecast.value = snap.forecast
       // 预报数据刷新后，若之前选中的日期还在则保留，否则退回首日
@@ -148,7 +151,11 @@ onBeforeUnmount(() => {
               :stations="viewStations"
               :meta="meta"
               :hidden-codes="hiddenStations"
+              :mode="mapMode"
+              :district-daily="districtDaily"
+              :forecast-day="forecastDay"
               @max-change="mapFull = $event"
+              @update:mode="mapMode = $event"
             />
             <TimelineBar
               :series="series"
@@ -167,7 +174,7 @@ onBeforeUnmount(() => {
           <div class="col right">
             <ForecastPanel :forecast="forecast" :active-date="forecastDay" />
             <RankPanel :stations="viewStations" />
-            <PipelinePanel :meta="meta" :live="!!meta.live" />
+            <PipelinePanel :meta="meta" :live="!!meta.live" :station-count="stations.length" />
           </div>
         </div>
       </div>

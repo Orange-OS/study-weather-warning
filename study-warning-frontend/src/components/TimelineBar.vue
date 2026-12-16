@@ -58,11 +58,6 @@ function pickDay(day) {
   if (day.date !== activeDay.value) emit('select-day', day.date)
 }
 
-function switchMode(m) {
-  if (props.mode === m) return
-  emit('update:mode', m)
-}
-
 /** 滚到最右，让最新档默认可见 */
 function scrollToLatest() {
   ;[liveScroller.value, fcScroller.value].forEach((el) => {
@@ -79,21 +74,7 @@ watch(() => props.forecast.length, () => nextTick(scrollToLatest))
 
 <template>
   <div class="panel">
-    <!-- 模式切换标签 -->
-    <div class="tl-mode-bar">
-      <button
-        class="tl-mode-btn"
-        :class="{ active: mode === 'observed' }"
-        @click="switchMode('observed')"
-      >实况</button>
-      <button
-        class="tl-mode-btn"
-        :class="{ active: mode === 'forecast' }"
-        @click="switchMode('forecast')"
-      >预报</button>
-    </div>
-
-    <!-- 实况档位时间轴 -->
+    <!-- 实况档位时间轴：显示哪一条由地图右侧的「实况 / 预报」按钮决定 -->
     <div v-show="mode === 'observed'" class="timeline">
       <div class="tl-label">
         实况档位<b>{{ activeTm || '--:--' }}</b>

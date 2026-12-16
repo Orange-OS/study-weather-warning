@@ -55,6 +55,28 @@ const toForecast = (row, index) => ({
   sunset: row.sunset
 })
 
+/**
+ * 全区县逐日预报按日期归拢：{ '12-16': { '130102': { hi, lo, pp, wx }, ... }, ... }
+ * 地图「预报」模式按选中日期的各区县最高温着色，需要一次拿到 22 个点位的数据，
+ * 单站接口（loadDaily）只够双击弹窗用。
+ */
+function buildDistrictDaily(rows) {
+  const out = {}
+  ;(Array.isArray(rows) ? rows : []).forEach((row) => {
+    const code = row.locationCode
+    if (!code) return
+    const date = String(row.forecastDate).slice(5)
+    if (!out[date]) out[date] = {}
+    out[date][code] = {
+      hi: Number(row.tempMax),
+      lo: Number(row.tempMin),
+      pp: row.precipProb ?? 0,
+      wx: row.weatherText
+    }
+  })
+  return out
+}
+
 /** 逐档聚合：按 dataTime 分组算全市均值 */
 function buildSeries(rows) {
   const buckets = new Map()
@@ -78,10 +100,12 @@ function buildSeries(rows) {
  */
 export async function loadSnapshot(forecastCode = '130102') {
   try {
-    const [currents, dailies] = await Promise.all([
+    const [currents, dailies, allDailies] = await Promise.all([
       // 一次多拿几档：22 个点位 × 36 档 ≈ 800 条（整点档，约覆盖最近 36 小时），够「区县实况」按时间回看
       getJSON('/api/weather/current?limit=800'),
-      getJSON(`/api/weather/daily?locationCode=${forecastCode}`)
+      getJSON(`/api/weather/daily?locationCode=${forecastCode}`),
+      // 不带 locationCode = 全部点位的逐日预报，供地图「预报」模式着色；失败不影响实况主链路
+      getJSON('/api/weather/daily').catch(() => [])
     ])
     if (!Array.isArray(currents) || currents.length === 0) return null
 
@@ -100,6 +124,7 @@ export async function loadSnapshot(forecastCode = '130102') {
 
     const stations = latest
     const forecast = (Array.isArray(dailies) ? dailies : []).slice(0, 7).map(toForecast)
+    const districtDaily = buildDistrictDaily(allDailies)
 
     // 实况整点抓，下一轮就是下一个整点
     const nextHour = new Date()
@@ -113,6 +138,7 @@ export async function loadSnapshot(forecastCode = '130102') {
       stationsByTime: Object.fromEntries(byTime),
       times,
       forecast,
+      districtDaily,
       series,
       meta: {
         live: true,

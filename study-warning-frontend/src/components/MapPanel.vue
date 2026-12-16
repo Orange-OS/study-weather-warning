@@ -1,7 +1,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import maplibregl from 'maplibre-gl'
-import { Grid, FullScreen, Picture, RefreshLeft, Location } from '@element-plus/icons-vue'
+import { Grid, FullScreen, Picture, RefreshLeft, Location, DataLine, Calendar } from '@element-plus/icons-vue'
 import WeatherIcon from './WeatherIcon.vue'
 import DistrictForecastDialog from './DistrictForecastDialog.vue'
 import { tempColor, minus } from '../utils/format'
@@ -11,11 +11,17 @@ const props = defineProps({
   stations: { type: Array, required: true },
   meta: { type: Object, required: true },
   /** 在地图上隐藏的站点 code（由「区县实况」列表的眼睛按钮控制） */
-  hiddenCodes: { type: Array, default: () => [] }
+  hiddenCodes: { type: Array, default: () => [] },
+  /** 地图着色口径：observed = 当前档位实况，forecast = 选中预报日的最高温 */
+  mode: { type: String, default: 'observed' },
+  /** 全区县逐日预报 { 'MM-DD': { code: { hi, lo, pp, wx } } } */
+  districtDaily: { type: Object, default: () => ({}) },
+  /** 选中的预报日（MM-DD） */
+  forecastDay: { type: String, default: '' }
 })
 
-/** 地图只上报自己的全屏状态；实况/预报档位由底部时间轴自己维护 */
-const emit = defineEmits(['max-change'])
+/** 地图上报自己的全屏状态与着色模式；模式状态由 App 持有，与右侧竖排栏按钮同源 */
+const emit = defineEmits(['max-change', 'update:mode'])
 
 /** 矢量瓦片根地址：由 nginx 反代到 martin，形如 http://host/tiles/ */
 const TILE_BASE = new URL('tiles/', window.location.href).href
@@ -120,11 +126,11 @@ const CITY_BBOX = { west: 113.525, south: 37.435, east: 115.483, north: 38.763 }
  * 线上临时试算不用改代码：地址栏加 ?zoomBias=-0.8（范围 -3 ~ 3）。
  *
  * 实测参考（1920×953 视口，铺满档 ≈ 8.45 级）：
- *   0     → ≈8.45，市域顶到上下留白，与设计稿一致（当前取值）
- *   -0.5  → ≈7.95，四周明显留白、露出周边县市
+ *   -0.5  → ≈7.95，市域四周留白、露出周边县市（当前取值）
+ *   0     → ≈8.45，市域顶到上下边缘，区县贴边显得拥挤
  *   +0.3  → ≈8.75，区县更聚焦，北侧行唐县开始贴顶
  */
-const DEFAULT_ZOOM_BIAS = 0
+const DEFAULT_ZOOM_BIAS = -0.5
 
 /** 默认缩放偏移的落地区间（防止误调把市域整块挤出可视区） */
 const ZOOM_BIAS_RANGE = { min: -3, max: 3 }
@@ -190,9 +196,10 @@ function afterContainerResize() {
 }
 
 const legend = computed(() => {
-  const cold = props.stations.filter((s) => s.t < -0.5).length
-  const near = props.stations.filter((s) => s.t >= -0.5 && s.t < 0.5).length
-  const warm = props.stations.filter((s) => s.t >= 0.5).length
+  const list = modeStations.value
+  const cold = list.filter((s) => s.t < -0.5).length
+  const near = list.filter((s) => s.t >= -0.5 && s.t < 0.5).length
+  const warm = list.filter((s) => s.t >= 0.5).length
   return { cold, near, warm }
 })
 
@@ -201,9 +208,40 @@ const windText = computed(() => {
   return `${degToDir(s.wd)} ${s.w.toFixed(1)} km/h`
 })
 
+/** 当前预报日下、全部区县的预报值：{ code: { hi, lo, pp, wx } } */
+const currentDayForecast = computed(() => props.districtDaily?.[props.forecastDay] || {})
+
+/** 选区预报数据是否就绪（没抓到 daily 时地图只能沿用实况着色） */
+const forecastReady = computed(() => Object.keys(currentDayForecast.value).length > 0)
+
+/**
+ * 地图着色口径：
+ *   forecast —— 用选中预报日的最高温顶替 t，色块、点位标签、图例、KPI 一起跟着换；
+ *   该区县缺预报时回退实况温度，避免色块出现空洞。
+ */
+const modeStations = computed(() => {
+  if (props.mode !== 'forecast') return props.stations
+  const day = currentDayForecast.value
+  return props.stations.map((s) => {
+    const d = day[s.code]
+    if (!d || !Number.isFinite(d.hi)) return { ...s, fcMissing: true }
+    return { ...s, t: d.hi, hi: d.hi, lo: d.lo, pp: d.pp, wx: d.wx || s.wx, fcMissing: false }
+  })
+})
+
+const selectedForecast = computed(() => currentDayForecast.value[selected.value?.code] || null)
+
+/** 预报温度显示：正值带 +，无数据给 -- */
+const fmtT = (v) => (Number.isFinite(v) ? `${v > 0 ? '+' : ''}${v.toFixed(1)}` : '--')
+
+/** 切换地图着色口径（与底部时间轴的实况/预报切换同源） */
+function switchMode(next) {
+  if (props.mode !== next) emit('update:mode', next)
+}
+
 /** 气温自适应区间（固定 −2~+2 在温差小的时段用不出层次） */
 const tempRange = computed(() => {
-  const values = props.stations.map((s) => s.t)
+  const values = modeStations.value.map((s) => s.t)
   const min = Math.min(...values)
   const max = Math.max(...values)
   return { min, max, span: Math.max(0.4, max - min) }
@@ -236,7 +274,7 @@ function adaptiveColor(t) {
 /** 矢量瓦片里没有温度字段，按 adcode 生成 match 颜色表达式 */
 const districtMatchColor = computed(() => {
   const expr = ['match', ['get', 'adcode']]
-  props.stations.forEach((s) => expr.push(s.code, adaptiveColor(s.t)))
+  modeStations.value.forEach((s) => expr.push(s.code, adaptiveColor(s.t)))
   expr.push('#5b7a92')
   return expr
 })
@@ -386,9 +424,9 @@ watch(() => props.hiddenCodes, syncMarkerVisibility, { deep: true })
 
 watch(stationsOn, syncMarkerVisibility)
 
-/** 时间轴/下拉切换档位后，点位数值、区县填色、选中卡都要跟着换 */
+/** 时间轴切换档位、工具条切换实况/预报后，点位数值、区县填色、选中卡都要跟着换 */
 watch(
-  () => props.stations,
+  modeStations,
   (list) => {
     if (!list?.length || !map.value) return
     list.forEach((s) => {
@@ -396,7 +434,7 @@ watch(
       if (!el) return
       el.style.setProperty('--c', tempColor(s.t))
       const tag = el.querySelector('.tag')
-      if (tag) tag.innerHTML = `${s.t > 0 ? '+' : ''}${s.t.toFixed(1)}°<i>${s.name}</i>`
+      if (tag) tag.innerHTML = `${fmtT(s.t)}°<i>${s.name}</i>`
     })
     try {
       if (map.value.getLayer('districts-fill')) {
@@ -405,7 +443,7 @@ watch(
     } catch (e) {
       /* 图层未就绪 */
     }
-    const cur = list.find((x) => x.code === selected.value.code)
+    const cur = props.stations.find((x) => x.code === selected.value.code)
     if (cur) selected.value = cur
   },
   { deep: true }
@@ -434,7 +472,7 @@ function bindDistrictInteraction(m) {
     m.setFeatureState({ source: 'districts', sourceLayer: DISTRICT_SOURCE, id: code }, { hover: true })
     m.getCanvas().style.cursor = 'pointer'
 
-    const station = props.stations.find((s) => s.code === code)
+    const station = modeStations.value.find((s) => s.code === code)
     tip.value = {
       show: true,
       x: e.point.x,
@@ -471,12 +509,12 @@ function bindDistrictInteraction(m) {
 function renderMarkers() {
   const m = map.value
   if (!m) return
-  props.stations.forEach((s) => {
+  modeStations.value.forEach((s) => {
     const el = document.createElement('div')
     el.className = `mk${s.minor ? ' minor' : ''}${s.code === selected.value.code ? ' active' : ''}`
     el.style.setProperty('--c', tempColor(s.t))
     el.innerHTML = `<span class="ring"></span><span class="core"></span>
-      <span class="tag">${s.t > 0 ? '+' : ''}${s.t.toFixed(1)}°<i>${s.name}</i></span>`
+      <span class="tag">${fmtT(s.t)}°<i>${s.name}</i></span>`
     el.addEventListener('click', () => focusStation(s))
     new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat([s.lon, s.lat]).addTo(m)
     markerEls.set(s.code, el)
@@ -484,9 +522,12 @@ function renderMarkers() {
 }
 
 function focusStation(station) {
-  selected.value = station
-  markerEls.forEach((el, code) => el.classList.toggle('active', code === station.code))
-  applySelectedState(station.code)
+  // 预报模式下的站点对象是着色用的临时拷贝（t 被换成了最高温），
+  // 选中态要回到实况原始对象，否则切回实况会显示成预报值
+  const base = props.stations.find((s) => s.code === station.code) || station
+  selected.value = base
+  markerEls.forEach((el, code) => el.classList.toggle('active', code === base.code))
+  applySelectedState(base.code)
 }
 
 function buildOverlay() {
@@ -535,6 +576,10 @@ onMounted(() => {
     attributionControl: false
   })
 
+  // 比例尺：用 MapLibre 原生控件（随缩放自动换 m/km 并显示数值），
+  // 不再用装饰性横线。右下角定位由 .maplibregl-ctrl-bottom-right 的 CSS 接管。
+  map.value.addControl(new maplibregl.ScaleControl({ maxWidth: 110, unit: 'metric' }), 'bottom-right')
+
   map.value.on('load', buildOverlay)
   map.value.on('style.load', buildOverlay)
   setTimeout(buildOverlay, 1200)
@@ -572,7 +617,7 @@ onBeforeUnmount(() => {
     <div class="map-veil"></div>
 
     <div class="map-title">
-      <span class="t">区县气温分布 · 石家庄市</span>
+      <span class="t">{{ mode === 'forecast' ? '区县最高温预报' : '区县气温分布' }} · 石家庄市</span>
       <span class="c">MARTIN TILES</span>
     </div>
 
@@ -588,7 +633,7 @@ onBeforeUnmount(() => {
       </el-button>
     </div>
 
-    <!-- 右侧竖排操作栏：底图 / 图层 / 点位 / 复位，图标 + 文字，各自独立 -->
+    <!-- 右侧竖排操作栏：底图 / 图层 / 实况·预报 / 点位 / 复位，图标 + 文字，各自独立 -->
     <div class="map-rail" @click.stop>
       <el-popover
         v-model:visible="basemapOpen"
@@ -634,6 +679,27 @@ onBeforeUnmount(() => {
         </el-checkbox-group>
       </el-popover>
 
+      <div class="rail-sep"></div>
+      <el-button
+        class="map-tool has-lbl"
+        :class="{ 'is-on': mode === 'observed' }"
+        title="地图按当前档位的实况气温着色"
+        @click="switchMode('observed')"
+      >
+        <el-icon><DataLine /></el-icon>
+        <span class="mt-t">实况</span>
+      </el-button>
+      <el-button
+        class="map-tool has-lbl"
+        :class="{ 'is-on': mode === 'forecast' }"
+        title="地图按选中预报日的最高温着色（预报数据未就绪时沿用实况）"
+        @click="switchMode('forecast')"
+      >
+        <el-icon><Calendar /></el-icon>
+        <span class="mt-t">预报</span>
+      </el-button>
+      <div class="rail-sep"></div>
+
       <el-button
         class="map-tool has-lbl"
         :class="{ 'is-on': stationsOn, 'is-dim': !stationsOn }"
@@ -657,27 +723,45 @@ onBeforeUnmount(() => {
     >
       <b>{{ tip.name }}</b>
       <span>{{ tip.code }}</span>
-      <div v-if="tip.hasData">气温 {{ tip.temp > 0 ? '+' : '' }}{{ tip.temp?.toFixed(1) }} ℃</div>
+      <div v-if="tip.hasData">{{ mode === 'forecast' ? '最高温' : '气温' }} {{ tip.temp > 0 ? '+' : '' }}{{ tip.temp?.toFixed(1) }} ℃</div>
       <div v-else class="na">无监测点</div>
     </div>
 
     <div class="map-card">
-      <div class="cap">SELECTED STATION</div>
+      <div class="cap">{{ mode === 'forecast' ? `FORECAST · ${forecastDay || '--'}` : 'SELECTED STATION' }}</div>
       <div class="nm">{{ selected.name }} · {{ selected.code }}</div>
-      <div class="big">
-        <span class="v num">{{ minus(selected.t) }}</span><span class="u">℃</span>
-        <span class="w"><WeatherIcon :type="selected.wx" :size="34" /></span>
-      </div>
-      <div class="grid">
-        <div>体感温度<b>{{ minus(selected.at) }} ℃</b></div>
-        <div>相对湿度<b>{{ selected.h }} %</b></div>
-        <div>风向风速<b>{{ windText }}</b></div>
-        <div>海平面气压<b>{{ selected.p.toFixed(1) }} hPa</b></div>
-      </div>
+      <template v-if="mode === 'forecast'">
+        <div class="big">
+          <span class="v num">{{ fmtT(selectedForecast?.hi) }}</span><span class="u">℃ 最高</span>
+          <span class="w"><WeatherIcon :type="selectedForecast?.wx || selected.wx" :size="34" /></span>
+        </div>
+        <div class="grid">
+          <div>最低气温<b>{{ fmtT(selectedForecast?.lo) }} ℃</b></div>
+          <div>降水概率<b>{{ selectedForecast?.pp ?? '--' }} %</b></div>
+          <div>天气现象<b>{{ selectedForecast?.wx || '--' }}</b></div>
+          <div>预报日期<b>{{ forecastDay || '--' }}</b></div>
+        </div>
+      </template>
+      <template v-else>
+        <div class="big">
+          <span class="v num">{{ minus(selected.t) }}</span><span class="u">℃</span>
+          <span class="w"><WeatherIcon :type="selected.wx" :size="34" /></span>
+        </div>
+        <div class="grid">
+          <div>体感温度<b>{{ minus(selected.at) }} ℃</b></div>
+          <div>相对湿度<b>{{ selected.h }} %</b></div>
+          <div>风向风速<b>{{ windText }}</b></div>
+          <div>海平面气压<b>{{ selected.p.toFixed(1) }} hPa</b></div>
+        </div>
+      </template>
     </div>
 
     <div class="map-legend">
-      <div class="h">区县气温色阶 · {{ stations.length }} 站</div>
+      <div class="h">
+        {{ mode === 'forecast'
+            ? `区县最高温预报 · ${forecastReady ? Object.keys(currentDayForecast).length + ' 站' : '数据未就绪'}`
+            : `区县气温色阶 · ${stations.length} 站` }}
+      </div>
       <div class="grad"></div>
       <div class="sc">
         <span>{{ minus(tempRange.min) }} ℃</span>
@@ -694,7 +778,6 @@ onBeforeUnmount(() => {
     <div class="map-clock">
       数据更新时间 <b>{{ meta.updatedAt }}</b>
     </div>
-    <div class="map-scale"></div>
 
     <DistrictForecastDialog v-model="forecastOpen" :district="forecastTarget" />
   </div>
