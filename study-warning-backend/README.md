@@ -56,6 +56,9 @@ mysql -uroot -p123456 --default-character-set=utf8mb4 < src/main/resources/db/in
 按用途拆开的同内容文件（单独执行某一段时用）：`db/schema.sql`（建库建表 + 预置）、
 `db/init-shijiazhuang.sql`（22 个点位）、`db/cleanup-non-hourly-current.sql`（清历史非整点档）。
 
+> 改 SQL 的硬性要求（见根目录 [AGENTS.md](../AGENTS.md)）：新 SQL 一律并进 `init-all.sql`，
+> 同时同步对应拆分文件，两处内容必须一致；不允许新增第四个 `*.sql` 让人自己判断执行顺序。
+
 ## 采集点位（数据库驱动）
 
 点位**不再写在配置文件里**，改为从 `weather_location` 表读取，每轮抓取前实时查库：

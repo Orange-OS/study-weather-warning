@@ -2,6 +2,9 @@
 
 气象数据采集与监测大屏 —— 前后端分离的工作区。
 
+> **动手前先读 [AGENTS.md](AGENTS.md)**：MySQL 的 SQL 一律并入
+> `study-warning-backend/src/main/resources/db/init-all.sql` 单一入口，不得拆成多份分步执行。
+
 ```
 study-weather-warning/
 ├── study-warning-backend/     Spring Boot 后端：抓取 Open-Meteo → MySQL → REST 只读接口
