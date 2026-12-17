@@ -10,6 +10,7 @@ import com.example.weatherwarning.mapper.WeatherGridFileMapper;
 import com.example.weatherwarning.model.GridSyncResult;
 import com.example.weatherwarning.model.MergeOutcome;
 import com.example.weatherwarning.util.GridStepSpec;
+import com.example.weatherwarning.util.GridTimes;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -19,12 +20,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.time.LocalDateTime;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -42,6 +41,10 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * </ol>
  *
  * <p>同一数据源有并发保护：上一轮没跑完时本轮直接跳过，避免两个线程写同一个文件。</p>
+ *
+ * <p><b>时区口径</b>：候选起报、探活、URL 拼装、合并全部按 UTC 计算（ECMWF 原始时次）；
+ * 台账的 {@code init_time} / {@code start_time} / {@code finish_time} 与日志统一写北京时间，
+ * 换算集中放在 {@link GridTimes}，避免两套时区在代码里各写一遍。</p>
  */
 @Slf4j
 @Service
@@ -133,16 +136,24 @@ public class GridDownloadService {
             log.info("[{}] {}", source.getSourceCode(), result.getMessage());
             return;
         }
-        result.setInitTime(target);
+        // 台账统一存北京时间；URL 拼装与探活仍按 UTC 计算
+        LocalDateTime initBj = GridTimes.toBj(target);
+        result.setInitTime(initBj);
 
-        WeatherGridFile existing = gridFileMapper.selectBySourceAndInit(source.getId(), target);
+        WeatherGridFile existing = gridFileMapper.selectBySourceAndInit(source.getId(), initBj);
+        String paramText = paramText(source);
         if (existing != null
                 && WeatherGridFile.STATUS_READY.equals(existing.getStatus())
-                && fileExists(existing.getFilePath())) {
+                && fileExists(existing.getFilePath())
+                && sameConfig(existing, source, paramText)) {
             result.setSkipped(true);
-            result.setMessage("起报 " + target + " 已存在合并文件，跳过");
+            result.setMessage("起报 " + GridTimes.describe(target) + " 已存在同口径合并文件，跳过");
             log.info("[{}] {}", source.getSourceCode(), result.getMessage());
             return;
+        }
+        if (existing != null && WeatherGridFile.STATUS_READY.equals(existing.getStatus())) {
+            log.info("[{}] 起报 {} 已有台账但口径与当前配置不一致（步长/要素/分辨率），按新口径重采",
+                    source.getSourceCode(), GridTimes.describe(target));
         }
 
         List<Integer> steps;
@@ -161,15 +172,15 @@ public class GridDownloadService {
 
         WeatherGridFile row = existing != null ? existing : new WeatherGridFile();
         fillIdentity(row, source);
-        row.setInitTime(target);
+        row.setInitTime(initBj);
         row.setFirstStep(steps.get(0));
         row.setLastStep(steps.get(steps.size() - 1));
         row.setStepCount(steps.size());
         row.setStepSpec(source.getStepsSpec());
-        row.setParamCodes(StringUtils.hasText(source.getParamCodes()) ? source.getParamCodes().trim() : "ALL");
+        row.setParamCodes(paramText);
         row.setStatus(WeatherGridFile.STATUS_DOWNLOADING);
         row.setErrorMsg(null);
-        row.setStartTime(nowUtc());
+        row.setStartTime(GridTimes.nowBj());
         // 重试时把上一轮的文件信息清空，避免失败行里残留旧的路径/大小造成误读
         row.setFileName(null);
         row.setFilePath(null);
@@ -180,7 +191,8 @@ public class GridDownloadService {
         row.setCostMs(null);
         gridFileMapper.upsert(row);
         log.info("[{}] 起报 {} 开始下载合并：{} 个时效（{}h ~ {}h），要素 {}",
-                source.getSourceCode(), target, steps.size(), steps.get(0), steps.get(steps.size() - 1),
+                source.getSourceCode(), GridTimes.describe(target), steps.size(),
+                steps.get(0), steps.get(steps.size() - 1),
                 row.getParamCodes());
 
         try {
@@ -191,7 +203,7 @@ public class GridDownloadService {
             row.setFieldCount(outcome.getFieldCount());
             row.setChecksum(outcome.getChecksum());
             row.setStatus(WeatherGridFile.STATUS_READY);
-            row.setFinishTime(nowUtc());
+            row.setFinishTime(GridTimes.nowBj());
             row.setCostMs(elapsed(row.getStartTime()));
             gridFileMapper.upsert(row);
 
@@ -200,17 +212,17 @@ public class GridDownloadService {
             result.setFieldCount(outcome.getFieldCount());
             result.setBytes(outcome.getFileSize());
             result.setMessage("合并完成：" + outcome.getFileName());
-            log.info("[{}] 起报 {} 入库完成：{} 场 / {} MB / {} ms",
-                    source.getSourceCode(), target, outcome.getFieldCount(),
-                    outcome.getFileSize() / (1024 * 1024), row.getCostMs());
+            log.info("[{}] 起报 {} 入库完成：{} 场 / {} 字节 / {} ms",
+                    source.getSourceCode(), GridTimes.describe(target), outcome.getFieldCount(),
+                    outcome.getFileSize(), row.getCostMs());
         } catch (Exception e) {
             row.setStatus(WeatherGridFile.STATUS_FAILED);
             row.setErrorMsg(truncate(e.getClass().getSimpleName() + ": " + e.getMessage(), 900));
-            row.setFinishTime(nowUtc());
+            row.setFinishTime(GridTimes.nowBj());
             row.setCostMs(elapsed(row.getStartTime()));
             gridFileMapper.upsert(row);
             result.setMessage("失败：" + e.getMessage());
-            log.error("[{}] 起报 {} 下载合并失败", source.getSourceCode(), target, e);
+            log.error("[{}] 起报 {} 下载合并失败", source.getSourceCode(), GridTimes.describe(target), e);
         }
     }
 
@@ -218,28 +230,13 @@ public class GridDownloadService {
      * 从新到旧找第一个「末时效索引已存在」的起报，即认为该起报已发布完整。
      */
     private LocalDateTime pickLatestComplete(GridSource source) {
-        for (LocalDateTime candidate : candidates(source)) {
+        for (LocalDateTime candidate : GridTimes.candidatesUtc(
+                GridTimes.nowUtc(), source.initHourSet(), lookback(source))) {
             if (probeComplete(source, candidate)) {
                 return candidate;
             }
         }
         return null;
-    }
-
-    /**
-     * 候选起报时间：近 lookback_hours 内、命中 init_hours 的整点，按时间倒序。
-     */
-    private List<LocalDateTime> candidates(GridSource source) {
-        Set<Integer> hours = source.initHourSet();
-        LocalDateTime now = nowUtc().withMinute(0).withSecond(0).withNano(0);
-        LocalDateTime from = now.minusHours(lookback(source));
-        List<LocalDateTime> list = new ArrayList<>();
-        for (LocalDateTime t = now; !t.isBefore(from); t = t.minusHours(1)) {
-            if (hours.contains(t.getHour())) {
-                list.add(t);
-            }
-        }
-        return list;
     }
 
     /**
@@ -260,7 +257,8 @@ public class GridDownloadService {
         for (String levelFile : source.levelFileList()) {
             String url = client.stepFileUrl(source, init, last, levelFile, true);
             if (!client.exists(url)) {
-                log.debug("[{}] 起报 {} 未就绪：缺 {}h 文件", source.getSourceCode(), init, last);
+                log.debug("[{}] 起报 {} 未就绪：缺 {}h 文件",
+                        source.getSourceCode(), GridTimes.describe(init), last);
                 return false;
             }
         }
@@ -275,7 +273,7 @@ public class GridDownloadService {
         if (days <= 0) {
             return;
         }
-        LocalDateTime before = nowUtc().minusDays(days);
+        LocalDateTime before = GridTimes.nowBj().minusDays(days);
         List<WeatherGridFile> expired;
         try {
             expired = gridFileMapper.selectExpired(source.getId(), before);
@@ -314,6 +312,30 @@ public class GridDownloadService {
         row.setDataType(source.getDataType());
     }
 
+    /**
+     * 台账里记录的要素口径：空配置统一记成 ALL，便于和改配置后的行区分。
+     */
+    private String paramText(GridSource source) {
+        return StringUtils.hasText(source.getParamCodes()) ? source.getParamCodes().trim() : "ALL";
+    }
+
+    /**
+     * 台账口径与当前配置是否一致。
+     * <p>只按 (源, 起报) 判重是不够的：改过 param_codes / steps_spec 之后，
+     * 老文件会被当成「已存在」而永远跳过，这里把口径一起比。</p>
+     */
+    private boolean sameConfig(WeatherGridFile row, GridSource source, String paramText) {
+        return equalsSafe(row.getParamCodes(), paramText)
+                && equalsSafe(row.getStepSpec(), source.getStepsSpec())
+                && equalsSafe(row.getResolution(), source.getResolution())
+                && equalsSafe(row.getStream(), source.getStream())
+                && equalsSafe(row.getDataType(), source.getDataType());
+    }
+
+    private boolean equalsSafe(String a, String b) {
+        return a == null ? b == null : a.equals(b);
+    }
+
     private boolean fileExists(String path) {
         return StringUtils.hasText(path) && Files.exists(Paths.get(path));
     }
@@ -323,15 +345,11 @@ public class GridDownloadService {
         return hours == null ? 48 : Math.max(6, hours);
     }
 
-    private LocalDateTime nowUtc() {
-        return LocalDateTime.now(ZoneOffset.UTC).withNano(0);
-    }
-
-    private long elapsed(LocalDateTime start) {
-        if (start == null) {
+    private long elapsed(LocalDateTime startBj) {
+        if (startBj == null) {
             return 0L;
         }
-        return java.time.Duration.between(start, nowUtc()).toMillis();
+        return java.time.Duration.between(startBj, GridTimes.nowBj()).toMillis();
     }
 
     private String truncate(String text, int max) {

@@ -12,7 +12,7 @@ public class GridSyncResult {
 
     private final String sourceCode;
 
-    /** 本轮选中的起报时间（UTC），未找到可用起报时为空 */
+    /** 本轮选中的起报时间（北京时间），未找到可用起报时为空 */
     private LocalDateTime initTime;
 
     /** 是否产出了可读文件 */

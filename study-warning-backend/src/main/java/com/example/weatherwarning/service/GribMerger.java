@@ -5,6 +5,7 @@ import com.example.weatherwarning.config.GridProperties;
 import com.example.weatherwarning.entity.GridSource;
 import com.example.weatherwarning.model.GribField;
 import com.example.weatherwarning.model.MergeOutcome;
+import com.example.weatherwarning.util.GridTimes;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -77,8 +78,9 @@ public class GribMerger {
                 done++;
                 if (done % 10 == 0 || done == steps.size()) {
                     out.flush();
-                    log.info("[{}] 起报 {} 合并进度 {}/{} 步，已写 {} MB",
-                            source.getSourceCode(), init, done, steps.size(), Files.size(tmp) / (1024 * 1024));
+                    log.info("[{}] 起报 {} 合并进度 {}/{} 步，已写 {}",
+                            source.getSourceCode(), GridTimes.describe(init), done, steps.size(),
+                            mib(Files.size(tmp)));
                 }
             }
             out.flush();
@@ -100,9 +102,19 @@ public class GribMerger {
         outcome.setFileSize(size);
         outcome.setFieldCount(fieldCount);
         outcome.setChecksum(toHex(digest.digest()));
-        log.info("[{}] 起报 {} 合并完成：{} 步 / {} 场 / {} MB -> {}",
-                source.getSourceCode(), init, steps.size(), fieldCount, size / (1024 * 1024), target);
+        log.info("[{}] 起报 {} 合并完成：{} 步 / {} 场 / {} -> {}",
+                source.getSourceCode(), GridTimes.describe(init), steps.size(), fieldCount, mib(size), target);
         return outcome;
+    }
+
+    /**
+     * 人类可读的体积：小于 1 MB 用 KB，避免「已写 0 MB」这种误导。
+     */
+    private String mib(long bytes) {
+        if (bytes < 1024 * 1024) {
+            return String.format("%.0f KB", bytes / 1024.0);
+        }
+        return String.format("%.1f MB", bytes / (1024.0 * 1024.0));
     }
 
     /**
@@ -132,7 +144,8 @@ public class GribMerger {
                 all = client.fetchIndex(indexUrl);
             } catch (FileNotFoundException e) {
                 // 该时效还没出来（或已过保留期）：跳过，不让整轮失败
-                log.warn("[{}] 起报 {} 时效 {}h 缺少索引，该时效被跳过", source.getSourceCode(), init, step);
+                log.warn("[{}] 起报 {} 时效 {}h 缺少索引，该时效被跳过",
+                        source.getSourceCode(), GridTimes.describe(init), step);
                 continue;
             }
 
@@ -152,7 +165,8 @@ public class GribMerger {
                 }
             }
             if (selected.isEmpty()) {
-                log.debug("[{}] 起报 {} 时效 {}h 没有命中要素，跳过", source.getSourceCode(), init, step);
+                log.debug("[{}] 起报 {} 时效 {}h 没有命中要素，跳过",
+                        source.getSourceCode(), GridTimes.describe(init), step);
                 continue;
             }
             fields += selected.size();

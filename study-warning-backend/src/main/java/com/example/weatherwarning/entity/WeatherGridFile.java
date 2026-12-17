@@ -47,7 +47,7 @@ public class WeatherGridFile {
     /** 产品类型快照 */
     private String dataType;
 
-    /** 起报时间（UTC） */
+    /** 起报时间（北京时间，= ECMWF 时次 + 8h） */
     private LocalDateTime initTime;
 
     /** 最小预报时效（小时） */
@@ -86,10 +86,10 @@ public class WeatherGridFile {
     /** 失败原因 */
     private String errorMsg;
 
-    /** 本轮开始时间（UTC） */
+    /** 本轮开始时间（北京时间） */
     private LocalDateTime startTime;
 
-    /** 本轮结束时间（UTC） */
+    /** 本轮结束时间（北京时间） */
     private LocalDateTime finishTime;
 
     /** 本轮耗时毫秒 */
