@@ -405,7 +405,8 @@ header:after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:30px
 /* 地图标题已移除，选中卡上移到原来标题的位置 */
 .screen.map-full .mapwrap .map-card{left:430px;top:100px}
 .screen.map-full .mapwrap .map-legend{left:430px;bottom:186px}
-.screen.map-full .mapwrap .maplibregl-ctrl-bottom-right{right:430px;bottom:224px}
+/* 比例尺跟图例放在一起（图例右侧、底边对齐），不再单独悬在右下面板前 */
+.screen.map-full .mapwrap .maplibregl-ctrl-bottom-right{left:670px;right:auto;bottom:186px}
 .screen.map-full .mapwrap .map-tools{top:100px;right:430px}
 .screen.map-full .mapwrap .map-rail{right:430px}
 
