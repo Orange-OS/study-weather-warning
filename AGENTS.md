@@ -12,13 +12,14 @@
 **本项目所有 MySQL 的 DDL / DML 都必须落在这一个文件里** —— 建库、建表、预置数据、
 采集点位、历史清理，一律不例外。不要为某个功能另建一个 `xxx.sql`，让使用者自己判断先跑哪个。
 
-`db/` 下另外三份只是它的分段副本，供单独执行某一段时使用：
+`db/` 下另外四份只是它的分段副本，供单独执行某一段时使用：
 
 | 拆分文件 | 对应 `init-all.sql` 的段落 |
 |---|---|
 | `db/schema.sql` | 第 1 部分：建库 + 建表 + 网格数据源预置 |
 | `db/init-shijiazhuang.sql` | 第 2 部分：22 个采集点位 |
 | `db/cleanup-non-hourly-current.sql` | 第 3 部分：清历史非整点实况档 |
+| `db/migrate-grid-time-to-beijing.sql` | 第 4 部分：网格台账时间 UTC → 北京时间（一次性，靠 `schema_migration` 打标记） |
 
 改 SQL 的规矩：
 

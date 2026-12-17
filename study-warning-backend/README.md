@@ -115,7 +115,7 @@ https://data.ecmwf.int/forecasts/20261215/00z/ifs/0p1/oper/20261215000000-0h-ope
 | 表 | 放什么 | 为什么要拆 |
 |---|---|---|
 | `weather_grid_source` | 源 + 配置：base_url、model、resolution、stream、data_type、init_hours、steps_spec、param_codes、poll_cron、retention_days | 后面还要接集合概率、AIFS、别家厂商，**接新源只插一行**，代码与配置都不用动 |
-| `weather_grid_file` | 台账：source_id、init_time（UTC）、时效范围、场数、文件路径/大小/SHA-256、状态 | 一行 = 一个合并文件；`uk_source_init` 保证同一轮重跑不会产生重复文件 |
+| `weather_grid_file` | 台账：source_id、init_time（**北京时间**）、时效范围、场数、文件路径/大小/SHA-256、状态 | 一行 = 一个合并文件；`uk_source_init` 保证同一轮重跑不会产生重复文件 |
 
 ### 一轮任务做什么
 
@@ -124,9 +124,10 @@ GridScheduleRegistry（读表注册 cron，改 poll_cron 一分钟内生效，�
         │
         ▼
 GridDownloadService
-  1. 按 lookback_hours 回溯候选起报（UTC，按 init_hours 过滤），从新到旧探活
+  1. 按 lookback_hours 回溯候选起报（按 init_hours 过滤，计算口径是 **UTC**，与 ECMWF 时次一致），从新到旧探活
   2. 末时效索引存在 ⇒ 该起报已发布完整，作为本轮目标
-  3. 台账已有 READY 且文件还在 ⇒ 跳过（定时任务可以随便重跑）
+  3. 台账已有 READY 且文件还在、**且口径一致**（param_codes/steps_spec/分辨率都没改）⇒ 跳过；
+     改过口径就按新口径重采，避免老文件把新配置永久挡住
   4. 落一行 DOWNLOADING → GribMerger 合并（按 param_codes 做 Range 下载）→ 置 READY
      失败置 FAILED 留 error_msg，下一轮自动重试
   5. 按 retention_days 清理过期文件与台账行
@@ -134,6 +135,10 @@ GridDownloadService
 
 合并方式是把 GRIB2 消息按「时效升序」顺序写进同一个文件（GRIB2 本身支持多消息），
 ecCodes / wgrib2 / NetCDF-Java 都能直接按 step 读。要素过滤时相邻字节区间会合并成连续段，减少请求数。
+
+> **时区口径（容易踩）**：台账 `init_time` / `start_time` / `finish_time` 与日志一律是**北京时间**；
+> URL 拼装、探活、候选起报仍按 **UTC** 计算，换算只放在 `util/GridTimes` 一处。
+> 对照：`00z`=北京 08:00、`06z`=14:00、`12z`=20:00、`18z`=次日 02:00。
 
 ### 接一个新源
 
@@ -148,6 +153,31 @@ VALUES ('ECMWF_IFS_ENFO_EP', 'ECMWF 集合概率 0.25°', 'ECMWF_OPEN_DATA', 1,
 ```
 
 `param_codes` 置空（或写 `*`）即该文件全量要素；0.1° 源把 `resolution` 改成 `0p1`、`level_files` 改成 `sfc,pl`。
+
+### 实测（2026-12-15，本机 + 虚拟机 192.168.1.8）
+
+| 场景 | 口径 | 结果 |
+|---|---|---|
+| 本机 | 06z，5 个时效 × 3 要素（`2t,tp,10u`） | 14 场 / 6.33 MB / 427 s，文件结构校验通过（14 条 GRIB 消息首尾完整） |
+| 虚拟机容器 | 06z，1 个时效 × 1 要素（`2t`） | 1 场 / 312 KB / 25 s，落 `/app/data/grid`（宿主机 `data/grid`） |
+
+> **上游带宽是当前瓶颈**：实测 `data.ecmwf.int` 与 AWS 镜像都只有 **10~13 KB/s**，
+> 按此速率，默认口径（14 要素 × 85 时效 ≈ 500 MB）一轮要 11 小时以上。
+> 链路改善前建议先缩小口径，例如：
+>
+> ```sql
+> -- 先跑通 3 要素 × 前 72 小时（约 72 场 ≈ 30 MB，约 40 分钟）
+> UPDATE weather_grid_source
+>    SET param_codes = '2t,tp,10u',
+>        steps_spec  = '*:0-72/3'
+>  WHERE source_code = 'ECMWF_IFS_OPER_0P25';
+> ```
+
+> **本地 JDK 8 可能报 PKIX `unable to find valid certification path`**：
+> `data.ecmwf.int` 用的是 HARICA TLS ECC Root CA 2021，老的 JDK `cacerts` 里没有。
+> 两种处理：换用自带新根证书的 JDK/JRE（虚拟机容器里的 `eclipse-temurin:8-jre` 就没问题），
+> 或把该根证书导入 JVM 信任库后用
+> `-Djavax.net.ssl.trustStore=<your.jks> -Djavax.net.ssl.trustStorePassword=changeit` 启动。
 
 ## 格点场（网格数据）· 已下线
 
