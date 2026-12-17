@@ -2,10 +2,11 @@
 -- MySQL 初始化总脚本 —— 本项目所有 MySQL SQL 的唯一入口
 -- 目标库：MySQL 5.7 / 8.4（均兼容）
 --
--- 由三份脚本合并而来（内容完全一致，拆分版保留在 db/ 下）：
+-- 由四份脚本合并而来（内容完全一致，拆分版保留在 db/ 下）：
 --   第 1 部分  schema.sql                     建库 + 5 张表 + 网格数据源预置
 --   第 2 部分  init-shijiazhuang.sql          22 个采集点位（8 区 + 11 县 + 3 县级市，含省直管辛集市）
 --   第 3 部分  cleanup-non-hourly-current.sql 清掉历史非整点实况档（新库上是空操作）
+--   第 4 部分  migrate-grid-time-to-beijing.sql 网格台账时间 UTC → 北京时间（一次性，带标记）
 --
 -- 执行：
 --   mysql -uroot -p123456 --default-character-set=utf8mb4 < db/init-all.sql
@@ -13,7 +14,7 @@
 --   docker exec -i study-mysql mysql -uroot -p123456 --default-character-set=utf8mb4 < db/init-all.sql
 --
 -- 幂等：建表 IF NOT EXISTS、预置 INSERT IGNORE、点位 ON DUPLICATE KEY UPDATE、
---       清理按条件 DELETE，整套可以反复执行。
+--       清理按条件 DELETE、迁移靠 schema_migration 打标记，整套可以反复执行。
 -- ============================================================
 
 -- ============================================================
@@ -112,8 +113,10 @@ CREATE TABLE IF NOT EXISTS `weather_daily` (
 -- 两张表分立：
 --   1) weather_grid_source  数据源 + 抓取配置（地址/要素/步长/调度），接新源只加一行
 --   2) weather_grid_file    合并后的网格文件台账（同一源同一起报 = 一条记录 = 一个文件）
--- 时间口径：init_time / start_time / finish_time 均存 UTC（与 ECMWF 起报时间一致），
---           create_time / update_time 由库按服务器时区生成。
+-- 时间口径：init_time / start_time / finish_time 均存**北京时间**（UTC+8），
+--           create_time / update_time 同样由库按 +08 生成；
+--           ECMWF 的原始时次（00/06/12/18z）与 URL 时间戳仍是 UTC，
+--           换算集中在代码 util/GridTimes，库里的 +8h 由迁移段（第 4 部分）一次性修正。
 -- ============================================================
 
 -- ------------------------------------------------------------
@@ -165,7 +168,7 @@ CREATE TABLE IF NOT EXISTS `weather_grid_file` (
     `resolution`  VARCHAR(16)           DEFAULT NULL COMMENT '分辨率快照',
     `stream`      VARCHAR(16)           DEFAULT NULL COMMENT '预报流快照',
     `data_type`   VARCHAR(16)           DEFAULT NULL COMMENT '产品类型快照',
-    `init_time`   DATETIME     NOT NULL COMMENT '起报时间（UTC）',
+    `init_time`   DATETIME     NOT NULL COMMENT '起报时间（北京时间，= ECMWF 时次 + 8h）',
     `first_step`  INT                   DEFAULT NULL COMMENT '最小预报时效（小时）',
     `last_step`   INT                   DEFAULT NULL COMMENT '最大预报时效（小时）',
     `step_count`  INT                   DEFAULT NULL COMMENT '合并进来的预报时效个数',
@@ -178,8 +181,8 @@ CREATE TABLE IF NOT EXISTS `weather_grid_file` (
     `checksum`    VARCHAR(64)           DEFAULT NULL COMMENT 'SHA-256',
     `status`      VARCHAR(16)  NOT NULL DEFAULT 'PENDING' COMMENT 'PENDING / DOWNLOADING / READY / FAILED',
     `error_msg`   VARCHAR(1000)         DEFAULT NULL COMMENT '失败原因',
-    `start_time`  DATETIME              DEFAULT NULL COMMENT '本轮开始时间（UTC）',
-    `finish_time` DATETIME              DEFAULT NULL COMMENT '本轮结束时间（UTC）',
+    `start_time`  DATETIME              DEFAULT NULL COMMENT '本轮开始时间（北京时间）',
+    `finish_time` DATETIME              DEFAULT NULL COMMENT '本轮结束时间（北京时间）',
     `cost_ms`     BIGINT                DEFAULT NULL COMMENT '本轮耗时毫秒',
     `create_time` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     `update_time` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
@@ -286,3 +289,37 @@ WHERE MINUTE(`data_time`) <> 0 OR SECOND(`data_time`) <> 0;
 -- 确认后再执行删除
 DELETE FROM `weather_current`
 WHERE MINUTE(`data_time`) <> 0 OR SECOND(`data_time`) <> 0;
+
+-- ============================================================
+-- 第 4 部分：迁移 —— 网格台账时间口径由 UTC 改为北京时间（原 db/migrate-grid-time-to-beijing.sql）
+--
+-- 背景：weather_grid_file 最初把 init_time / start_time / finish_time 存成 UTC，
+--       台账看起来比日志和 create_time 早 8 小时，容易误读。
+--       现统一改为北京时间（= ECMWF 时次 + 8h）；URL 拼装与探活仍按 UTC 计算，
+--       换算集中在代码的 GridTimes 里。
+--
+-- 幂等：靠 schema_migration 标记，整套脚本反复执行只会在第一次真正 UPDATE。
+--       新库上本段是空操作（表里没有历史行）。
+-- ============================================================
+
+CREATE TABLE IF NOT EXISTS `schema_migration` (
+    `version`      VARCHAR(64) NOT NULL COMMENT '迁移标识',
+    `applied_time` DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '执行时间',
+    PRIMARY KEY (`version`)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT '一次性数据迁移记录';
+
+SET @migrated := (SELECT COUNT(*) FROM `schema_migration`
+                   WHERE `version` = '20261217-grid-time-to-bj');
+
+SET @sql := IF(@migrated = 0,
+    'UPDATE `weather_grid_file`
+        SET `init_time`   = DATE_ADD(`init_time`,   INTERVAL 8 HOUR),
+            `start_time`  = DATE_ADD(`start_time`,  INTERVAL 8 HOUR),
+            `finish_time` = DATE_ADD(`finish_time`, INTERVAL 8 HOUR)',
+    'DO 0');
+
+PREPARE stmt FROM @sql;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+INSERT IGNORE INTO `schema_migration` (`version`) VALUES ('20261217-grid-time-to-bj');

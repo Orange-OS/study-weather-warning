@@ -98,8 +98,10 @@ CREATE TABLE IF NOT EXISTS `weather_daily` (
 -- 两张表分立：
 --   1) weather_grid_source  数据源 + 抓取配置（地址/要素/步长/调度），接新源只加一行
 --   2) weather_grid_file    合并后的网格文件台账（同一源同一起报 = 一条记录 = 一个文件）
--- 时间口径：init_time / start_time / finish_time 均存 UTC（与 ECMWF 起报时间一致），
---           create_time / update_time 由库按服务器时区生成。
+-- 时间口径：init_time / start_time / finish_time 均存**北京时间**（UTC+8），
+--           create_time / update_time 同样由库按 +08 生成；
+--           ECMWF 的原始时次（00/06/12/18z）与 URL 时间戳仍是 UTC，
+--           换算集中在代码 util/GridTimes，库里的 +8h 由迁移段（第 4 部分）一次性修正。
 -- ============================================================
 
 -- ------------------------------------------------------------
@@ -151,7 +153,7 @@ CREATE TABLE IF NOT EXISTS `weather_grid_file` (
     `resolution`  VARCHAR(16)           DEFAULT NULL COMMENT '分辨率快照',
     `stream`      VARCHAR(16)           DEFAULT NULL COMMENT '预报流快照',
     `data_type`   VARCHAR(16)           DEFAULT NULL COMMENT '产品类型快照',
-    `init_time`   DATETIME     NOT NULL COMMENT '起报时间（UTC）',
+    `init_time`   DATETIME     NOT NULL COMMENT '起报时间（北京时间，= ECMWF 时次 + 8h）',
     `first_step`  INT                   DEFAULT NULL COMMENT '最小预报时效（小时）',
     `last_step`   INT                   DEFAULT NULL COMMENT '最大预报时效（小时）',
     `step_count`  INT                   DEFAULT NULL COMMENT '合并进来的预报时效个数',
@@ -164,8 +166,8 @@ CREATE TABLE IF NOT EXISTS `weather_grid_file` (
     `checksum`    VARCHAR(64)           DEFAULT NULL COMMENT 'SHA-256',
     `status`      VARCHAR(16)  NOT NULL DEFAULT 'PENDING' COMMENT 'PENDING / DOWNLOADING / READY / FAILED',
     `error_msg`   VARCHAR(1000)         DEFAULT NULL COMMENT '失败原因',
-    `start_time`  DATETIME              DEFAULT NULL COMMENT '本轮开始时间（UTC）',
-    `finish_time` DATETIME              DEFAULT NULL COMMENT '本轮结束时间（UTC）',
+    `start_time`  DATETIME              DEFAULT NULL COMMENT '本轮开始时间（北京时间）',
+    `finish_time` DATETIME              DEFAULT NULL COMMENT '本轮结束时间（北京时间）',
     `cost_ms`     BIGINT                DEFAULT NULL COMMENT '本轮耗时毫秒',
     `create_time` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     `update_time` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
