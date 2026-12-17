@@ -27,11 +27,17 @@ services:
       WEATHER_TASK_FORECAST_CRON: "${FORECAST_CRON:-0 40 4,10,16,22 * * ?}"
       WEATHER_TASK_ZONE: "Asia/Shanghai"
       WEATHER_TASK_RUN_ON_STARTUP: "true"
+      # 网格文件下载（ECMWF GRIB2）：源配置在表 weather_grid_source，这里只给进程级参数
+      WEATHER_GRID_ENABLED: "${GRID_ENABLED:-true}"
+      WEATHER_GRID_ROOT_DIR: "/app/data/grid"
+      WEATHER_GRID_RUN_ON_STARTUP: "${GRID_RUN_ON_STARTUP:-false}"
     volumes:
       # 业务 jar：只读挂载，更新版本只需替换宿主机上的文件
       - ./docker/artifacts/study-weather-warning.jar:/app/app.jar:ro
       # 日志目录：落到宿主机，容器重建也不丢
       - ./logs:/app/logs
+      # 合并后的 GRIB2 落宿主机，容器重建不丢，也不占容器可写层
+      - ./data/grid:/app/data/grid
     ports:
       - "8081:8081"     # 对外接口 http://192.168.1.8:8081/api/weather/current
     mem_limit: 384m
