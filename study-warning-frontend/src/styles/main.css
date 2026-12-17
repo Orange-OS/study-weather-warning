@@ -170,8 +170,8 @@ header:after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:30px
    统一写成 minmax(0,1fr)：行高严格等于剩余空间，多出来的内容交给面板内部处理。 */
 .col.left{grid-template-rows:210px minmax(0,1fr) 186px}
 .col.right{grid-template-rows:318px 214px minmax(0,1fr)}
-/* 时间轴面板高度：只保留一行时间刻度，不需要再为温度数值留位置 */
-.col.mid{grid-template-rows:minmax(0,1fr) 82px}
+/* 时间轴面板高度：圆点 + 一行时间，上下各留 ~17px，别让面板显得空 */
+.col.mid{grid-template-rows:minmax(0,1fr) 68px}
 
 .panel{position:relative;background:linear-gradient(180deg,var(--panel),rgba(7,18,30,.82));
   border:1px solid var(--line);border-radius:10px;min-height:0;display:flex;flex-direction:column}
@@ -266,11 +266,6 @@ header:after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:30px
     linear-gradient(90deg, rgba(94,234,212,.04) 1px, transparent 1px);
   background-size:74px 74px;
   mask-image:radial-gradient(78% 78% at 50% 50%, #000 60%, transparent 100%)}
-
-.map-title{position:absolute;left:18px;top:16px;z-index:5;display:flex;align-items:center;gap:10px}
-.map-title .t{font-size:15px;letter-spacing:1.6px;color:#d9f0fb;text-shadow:0 2px 12px rgba(0,0,0,.8)}
-.map-title .c{font-size:10.5px;color:var(--cyan);border:1px solid rgba(94,234,212,.4);
-  background:rgba(94,234,212,.1);padding:2px 7px;border-radius:10px;letter-spacing:.6px}
 
 .map-legend{position:absolute;left:18px;bottom:16px;z-index:5;width:226px;
   background:linear-gradient(180deg,rgba(8,20,33,.9),rgba(6,15,25,.82));
@@ -407,10 +402,9 @@ header:after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:30px
  * 地图自带的浮层（标题/站点卡/图例/时钟/比例尺/工具条）原本贴四角，
  * 地图铺满后这些角会被左右面板压住：统一挪进左右两列之间的空档，信息不丢。
  */
-.screen.map-full .mapwrap .map-title{left:430px;top:100px}
-.screen.map-full .mapwrap .map-card{left:430px;top:142px}
+/* 地图标题已移除，选中卡上移到原来标题的位置 */
+.screen.map-full .mapwrap .map-card{left:430px;top:100px}
 .screen.map-full .mapwrap .map-legend{left:430px;bottom:186px}
-.screen.map-full .mapwrap .map-clock{right:430px;bottom:186px}
 .screen.map-full .mapwrap .maplibregl-ctrl-bottom-right{right:430px;bottom:224px}
 .screen.map-full .mapwrap .map-tools{top:100px;right:430px}
 .screen.map-full .mapwrap .map-rail{right:430px}
@@ -426,9 +420,31 @@ header:after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:30px
 .map-card .grid div{font-size:11px;color:var(--dim)}
 .map-card .grid b{display:block;font-size:14px;color:#dcf6ee;font-weight:600;margin-top:2px}
 
-.map-clock{position:absolute;right:18px;bottom:16px;z-index:5;text-align:right;
-  font-size:11px;color:var(--muted);letter-spacing:.8px;text-shadow:0 1px 8px #000}
-.map-clock b{color:#dcf6ee;font-size:13px}
+/* 预报模式的网格数据源选择面板（数据源 / 起报时间 / 要素） */
+.grid-fc{position:absolute;right:64px;top:150px;z-index:6;width:286px;
+  background:linear-gradient(180deg,rgba(6,17,27,.95),rgba(6,16,26,.9));
+  border:1px solid rgba(94,234,212,.3);border-radius:10px;padding:9px 12px 11px;
+  box-shadow:0 12px 30px rgba(0,0,0,.55);backdrop-filter:blur(3px)}
+.grid-fc .cap{display:flex;align-items:center;font-size:10.5px;color:var(--cyan);
+  letter-spacing:1.6px;margin-bottom:8px}
+.grid-fc .cap .gx{margin-left:auto;width:18px;height:18px;padding:0;line-height:1;
+  border:0;border-radius:4px;background:transparent;color:#7e9aaf;font-size:14px;cursor:pointer}
+.grid-fc .cap .gx:hover{background:rgba(94,234,212,.16);color:#e6f8ff}
+.grid-fc .row{display:flex;align-items:center;gap:8px;margin-bottom:7px}
+.grid-fc .row .k{width:54px;flex:none;font-size:11px;color:var(--muted);letter-spacing:.5px}
+.grid-fc .el-select{flex:1;min-width:0}
+.grid-fc .el-select__wrapper{min-height:26px;padding:0 8px;border-radius:6px;
+  background:rgba(9,23,37,.92);box-shadow:0 0 0 1px rgba(94,234,212,.26) inset}
+.grid-fc .el-select__wrapper:hover{box-shadow:0 0 0 1px rgba(94,234,212,.5) inset}
+.grid-fc .el-select__wrapper.is-focused{box-shadow:0 0 0 1px rgba(167,243,208,.7) inset}
+.grid-fc .el-select__placeholder,
+.grid-fc .el-select__selected-item{font-size:11.5px;color:#d6f5ec}
+.grid-fc .el-select__caret{color:#7e9aaf;font-size:12px}
+.grid-select-popper .el-select-dropdown__item{font-size:12px;height:28px;line-height:28px;color:#c6e0f0}
+.grid-select-popper .el-select-dropdown__item.is-selected{color:#2dd4bf;font-weight:600}
+.grid-select-popper .el-select-dropdown__item.is-hovering{background:rgba(94,234,212,.14)}
+/* 全屏时与右侧竖排栏留出间隙（rail 左缘在 right:488 附近），纵向对齐地图右中部的空档 */
+.screen.map-full .mapwrap .grid-fc{right:506px;top:582px;left:auto}
 
 /* 比例尺：MapLibre 原生 ScaleControl，数值 + 单位随缩放自动换档（m/km） */
 .mapwrap .maplibregl-ctrl-bottom-right{right:16px;bottom:52px}
@@ -471,13 +487,12 @@ header:after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:30px
 .tl-label{justify-self:start;font-size:11px;color:var(--muted);letter-spacing:1px;line-height:1.5}
 .tl-label b{display:block;font-size:12.5px;color:#d6f5ec;letter-spacing:.6px}
 
-/* 滚动容器：档位多于可视宽度时可左右拖/滚，滚动条做细 */
+/* 滚动容器：档位多于可视宽度时可滚轮/拖拽横滚。
+   滚动条隐藏——它和轴上的连接线是两条水平线，同时出现会显得脏，
+   而且面板底部只剩这一行，滚动条一出现就贴到轴下面。 */
 .tl-items{min-width:0;height:100%;overflow-x:auto;overflow-y:hidden;
-  scrollbar-width:thin;scrollbar-color:rgba(94,234,212,.35) transparent}
-.tl-items::-webkit-scrollbar{height:3px}
-.tl-items::-webkit-scrollbar-thumb{background:rgba(94,234,212,.32);border-radius:3px}
-.tl-items::-webkit-scrollbar-thumb:hover{background:rgba(94,234,212,.55)}
-.tl-items::-webkit-scrollbar-track{background:transparent}
+  scrollbar-width:none;-ms-overflow-style:none}
+.tl-items::-webkit-scrollbar{height:0;display:none}
 .tl-track{position:relative;display:flex;align-items:center;height:100%;padding:0 6px;
   width:max-content;min-width:100%}
 /* 预报轴只有 7 档，铺满整行比挤在左边更像一条轴 */
@@ -508,13 +523,25 @@ header:after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:30px
 .tl-fc.first .tm{color:#a7f3d0}
 .tl-fc.now .tm{color:#f0fffb}
 .tl-fc.now .tm i{color:#a7f3d0}
+/* 网格时效档：日期在上、时刻在下，避免一屏被长长的时间字符串挤掉 */
+/* 网格档位：与实况轴同样的两行结构（圆点 + 一行时刻），
+   轴上不带日期，保证每个档位等宽、圆点与时刻严格对齐 */
+.tl-grid .tm{font-size:11.5px;color:#cfe9f5;letter-spacing:.3px}
+.tl-grid.now .tm{color:#8ff0df}
+/* 跨天分隔：夹在两档之间的小日期，带一条短竖线，不参与圆点对齐 */
+.tl-day{align-self:center;flex:0 0 auto;padding:0 2px;font-size:9px;color:var(--dim);
+  letter-spacing:.3px;white-space:nowrap;text-align:center;line-height:1.2}
+.tl-day:after{content:"";display:block;width:1px;height:12px;margin:2px auto 0;
+  background:rgba(94,234,212,.3)}
 .tl-fc.now .vv .hi{color:#ffe0a8}
 .tl-empty{padding:0 14px;font-size:11px;color:var(--dim)}
 /* ── 右：7 日预报 ─────────────────────── */
 .fc{flex:1;display:grid;grid-template-columns:repeat(7,1fr);gap:6px;padding:0 12px 12px;min-height:0}
 .fcd{position:relative;border-radius:8px;border:1px solid rgba(94,234,212,.12);
+  cursor:pointer;transition:border-color .16s,background .16s;
   background:linear-gradient(180deg,rgba(16,36,54,.6),rgba(7,18,29,.5));
   display:flex;flex-direction:column;align-items:center;padding:8px 2px 6px;overflow:hidden}
+.fcd:hover{border-color:rgba(94,234,212,.45)}
 .fcd.today{border-color:rgba(45,212,191,.5);background:linear-gradient(180deg,rgba(45,212,191,.16),rgba(9,25,38,.7));
   box-shadow:0 0 22px rgba(45,212,191,.14) inset}
 /* 时间轴上选中的预报日 */

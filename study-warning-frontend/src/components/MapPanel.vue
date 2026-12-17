@@ -4,8 +4,8 @@ import maplibregl from 'maplibre-gl'
 import { Grid, FullScreen, Picture, RefreshLeft, Location, DataLine, Calendar } from '@element-plus/icons-vue'
 import WeatherIcon from './WeatherIcon.vue'
 import DistrictForecastDialog from './DistrictForecastDialog.vue'
-import { tempColor, minus } from '../utils/format'
-import { degToDir } from '../api/weather'
+import { tempColor, minus, bjHourLabel } from '../utils/format'
+import { degToDir, loadGridFiles, loadGridSources, loadGridSteps } from '../api/weather'
 
 const props = defineProps({
   stations: { type: Array, required: true },
@@ -21,7 +21,7 @@ const props = defineProps({
 })
 
 /** 地图上报自己的全屏状态与着色模式；模式状态由 App 持有，与右侧竖排栏按钮同源 */
-const emit = defineEmits(['max-change', 'update:mode'])
+const emit = defineEmits(['max-change', 'update:mode', 'grid-change', 'select-station'])
 
 /** 矢量瓦片根地址：由 nginx 反代到 martin，形如 http://host/tiles/ */
 const TILE_BASE = new URL('tiles/', window.location.href).href
@@ -234,10 +234,119 @@ const selectedForecast = computed(() => currentDayForecast.value[selected.value?
 /** 预报温度显示：正值带 +，无数据给 -- */
 const fmtT = (v) => (Number.isFinite(v) ? `${v > 0 ? '+' : ''}${v.toFixed(1)}` : '--')
 
-/** 切换地图着色口径（与底部时间轴的实况/预报切换同源） */
+/** 网格数据源面板是否展开：点「预报」才弹出，再点一次收起，切回实况自动收起 */
+const gridOpen = ref(false)
+
+/** 切换地图着色口径（与底部时间轴的实况/预报切换同源），同时控制网格面板的显隐 */
 function switchMode(next) {
-  if (props.mode !== next) emit('update:mode', next)
+  if (next === 'forecast') {
+    const entering = props.mode !== 'forecast'
+    if (entering) emit('update:mode', 'forecast')
+    // 首次进入预报就展开面板；已在预报模式时再点一次是开/关切换
+    gridOpen.value = entering ? true : !gridOpen.value
+    return
+  }
+  if (props.mode !== 'observed') emit('update:mode', 'observed')
+  gridOpen.value = false
 }
+
+/* ── 预报模式的网格数据源选择：数据源 → 起报时间 → 要素 → 时效 ───────── */
+
+const gridSources = ref([])
+const gridFiles = ref([])
+const gridSteps = ref([])
+const gridSourceCode = ref('')
+const gridFileId = ref(null)
+const gridParam = ref('')
+const gridLoading = ref(false)
+
+/** 要素编码 → 中文名（表里是 GRIB 短名，直接展示太生硬） */
+const PARAM_LABELS = {
+  '2t': '2 米气温',
+  '2d': '2 米露点',
+  mn2t6: '6h 最低温',
+  mx2t6: '6h 最高温',
+  tp: '总降水',
+  tprate: '降水率',
+  '10u': '10 米 U 风',
+  '10v': '10 米 V 风',
+  '10fg6': '6h 最大阵风',
+  msl: '海平面气压',
+  mucape: '对流有效位能',
+  ptype: '降水类型',
+  tcc: '总云量',
+  sf: '降雪'
+}
+
+const paramOptions = computed(() => {
+  const src = gridSources.value.find((s) => s.sourceCode === gridSourceCode.value)
+  const file = gridFiles.value.find((f) => f.id === gridFileId.value)
+  const raw = (file?.paramCodes || src?.paramCodes || '').trim()
+  if (!raw || raw === '*') return [{ value: '*', label: '全部要素' }]
+  return raw.split(',').map((code) => {
+    const key = code.trim()
+    return { value: key, label: PARAM_LABELS[key] ? `${PARAM_LABELS[key]}（${key}）` : key }
+  })
+})
+
+/** 起报时间展示：UTC → 北京时间 */
+const initLabel = bjHourLabel
+
+async function loadSourcesOnce() {
+  if (gridSources.value.length) return
+  gridSources.value = await loadGridSources()
+  if (!gridSourceCode.value && gridSources.value.length) {
+    gridSourceCode.value = gridSources.value[0].sourceCode
+    await onSourceChange(gridSourceCode.value)
+  }
+}
+
+async function onSourceChange(code) {
+  gridLoading.value = true
+  try {
+    gridFiles.value = await loadGridFiles(code)
+    gridFileId.value = gridFiles.value[0]?.id ?? null
+    gridParam.value = paramOptions.value[0]?.value || ''
+    await onFileChange(gridFileId.value)
+  } finally {
+    gridLoading.value = false
+  }
+}
+
+async function onFileChange(fileId) {
+  gridSteps.value = fileId ? await loadGridSteps(fileId) : []
+  gridParam.value = paramOptions.value[0]?.value || gridParam.value
+  emitGrid()
+}
+
+/** 三项都齐了才把时效推给时间轴 */
+function emitGrid() {
+  const src = gridSources.value.find((s) => s.sourceCode === gridSourceCode.value)
+  const file = gridFiles.value.find((f) => f.id === gridFileId.value)
+  if (!src || !file || !gridSteps.value.length) {
+    emit('grid-change', null)
+    return
+  }
+  emit('grid-change', {
+    sourceCode: src.sourceCode,
+    sourceName: src.sourceName,
+    fileId: file.id,
+    initTime: file.initTime,
+    initLabel: initLabel(file.initTime),
+    param: gridParam.value,
+    paramLabel: paramOptions.value.find((p) => p.value === gridParam.value)?.label || gridParam.value,
+    steps: gridSteps.value
+  })
+}
+
+// 面板展开时按需拉一次数据源
+watch(
+  gridOpen,
+  (open) => {
+    if (open) loadSourcesOnce()
+  },
+  { immediate: true }
+)
 
 /** 气温自适应区间（固定 −2~+2 在温差小的时段用不出层次） */
 const tempRange = computed(() => {
@@ -528,6 +637,8 @@ function focusStation(station) {
   selected.value = base
   markerEls.forEach((el, code) => el.classList.toggle('active', code === base.code))
   applySelectedState(base.code)
+  // 通知外部：右侧「七日预报」跟着切到这个区县
+  emit('select-station', base.code)
 }
 
 function buildOverlay() {
@@ -615,11 +726,6 @@ onBeforeUnmount(() => {
     <div id="map" ref="mapEl"></div>
     <div class="map-grid"></div>
     <div class="map-veil"></div>
-
-    <div class="map-title">
-      <span class="t">{{ mode === 'forecast' ? '区县最高温预报' : '区县气温分布' }} · 石家庄市</span>
-      <span class="c">MARTIN TILES</span>
-    </div>
 
     <div class="map-tools" @click.stop>
       <el-button
@@ -756,6 +862,45 @@ onBeforeUnmount(() => {
       </template>
     </div>
 
+    <!-- 预报模式：网格数据源三级选择，选完把时效推给底部时间轴 -->
+    <div v-if="mode === 'forecast' && gridOpen" class="grid-fc" @click.stop>
+      <div class="cap">
+        GRID FORECAST
+        <button class="gx" title="收起" @click="gridOpen = false">×</button>
+      </div>
+      <div class="row">
+        <span class="k">数据源</span>
+        <el-select
+          :model-value="gridSourceCode"
+          size="small"
+          placeholder="选择数据源"
+          popper-class="grid-select-popper"
+          @update:model-value="gridSourceCode = $event; onSourceChange($event)"
+        >
+          <el-option v-for="s in gridSources" :key="s.sourceCode" :label="s.sourceName" :value="s.sourceCode" />
+        </el-select>
+      </div>
+      <div class="row">
+        <span class="k">起报时间</span>
+        <el-select
+          :model-value="gridFileId"
+          size="small"
+          placeholder="选择起报"
+          :disabled="!gridFiles.length"
+          popper-class="grid-select-popper"
+          @update:model-value="gridFileId = $event; onFileChange($event)"
+        >
+          <el-option v-for="f in gridFiles" :key="f.id" :label="initLabel(f.initTime)" :value="f.id" />
+        </el-select>
+      </div>
+      <div class="row">
+        <span class="k">要素</span>
+        <el-select v-model="gridParam" size="small" popper-class="grid-select-popper" @change="emitGrid">
+          <el-option v-for="p in paramOptions" :key="p.value" :label="p.label" :value="p.value" />
+        </el-select>
+      </div>
+    </div>
+
     <div class="map-legend">
       <div class="h">
         {{ mode === 'forecast'
@@ -773,10 +918,6 @@ onBeforeUnmount(() => {
         <span class="sw" style="background:#22d3ee;color:#22d3ee;margin-left:10px"></span>接近 0℃ {{ legend.near }}
         <span class="sw" style="background:#fbbf24;color:#fbbf24;margin-left:10px"></span>偏暖 {{ legend.warm }}
       </div>
-    </div>
-
-    <div class="map-clock">
-      数据更新时间 <b>{{ meta.updatedAt }}</b>
     </div>
 
     <DistrictForecastDialog v-model="forecastOpen" :district="forecastTarget" />

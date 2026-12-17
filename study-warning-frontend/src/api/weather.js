@@ -173,3 +173,40 @@ export async function loadDaily(locationCode) {
     return null
   }
 }
+
+/* ── 网格文件（ECMWF GRIB2）三级联动：数据源 → 起报 → 时效 ─────────── */
+
+/** 启用的网格数据源 */
+export async function loadGridSources() {
+  try {
+    const rows = await getJSON('/api/weather/grid/sources')
+    return Array.isArray(rows) ? rows : []
+  } catch (err) {
+    console.warn('[grid] 数据源接口失败：', err?.message || err)
+    return []
+  }
+}
+
+/** 某数据源下已就绪（READY）的起报，按时间倒序 */
+export async function loadGridFiles(sourceCode) {
+  if (!sourceCode) return []
+  try {
+    const rows = await getJSON(`/api/weather/grid/files?sourceCode=${encodeURIComponent(sourceCode)}`)
+    return Array.isArray(rows) ? rows : []
+  } catch (err) {
+    console.warn('[grid] 文件台账接口失败：', err?.message || err)
+    return []
+  }
+}
+
+/** 某个网格文件包含的预报时效档位 [{ step, validTime }] */
+export async function loadGridSteps(fileId) {
+  if (!fileId) return []
+  try {
+    const rows = await getJSON(`/api/weather/grid/steps?fileId=${fileId}`)
+    return Array.isArray(rows) ? rows : []
+  } catch (err) {
+    console.warn('[grid] 时效接口失败：', err?.message || err)
+    return []
+  }
+}

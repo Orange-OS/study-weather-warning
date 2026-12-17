@@ -1,5 +1,6 @@
 <script setup>
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { bjHourLabel } from '../utils/format'
 
 const props = defineProps({
   series: { type: Array, required: true },
@@ -13,16 +14,39 @@ const props = defineProps({
   /** 选中的预报日（MM-DD） */
   selectedDay: { type: String, default: '' },
   /** 当前展示模式：observed = 实况档位，forecast = 预报档位 */
-  mode: { type: String, default: 'observed' }
+  mode: { type: String, default: 'observed' },
+  /** 选中的网格文件（含 steps）：有值时预报轴改成网格时效，否则退回 7 天逐日 */
+  grid: { type: Object, default: null },
+  /** 选中的网格时效（小时） */
+  gridStep: { type: Number, default: null }
 })
 
-const emit = defineEmits(['select', 'select-day', 'update:mode'])
+const emit = defineEmits(['select', 'select-day', 'update:mode', 'select-step'])
 
 /** 实况轴：最近 24 档（约 6 小时），超出可视宽度时横向滚动 */
 const items = computed(() => props.series.slice(-24))
 
 /** 预报轴：逐日 7 档 */
 const days = computed(() => props.forecast || [])
+
+/** 网格时效档位（选中网格文件后才有） */
+const gridSteps = computed(() => props.grid?.steps || [])
+
+const gridActive = computed(() => props.gridStep ?? gridSteps.value[0]?.step ?? null)
+
+/**
+ * 网格时效档位：轴上只放时刻（HH:mm），圆点与时刻严格居中对应。
+ * 日期不放在轴上——带日期的档位会把自己的时刻挤宽、导致圆点对不齐，
+ * 完整日期时间放在 title 里，起报日期由左侧标签给出。
+ */
+const gridCells = computed(() =>
+  gridSteps.value.map((s, i) => {
+    const [date, time] = bjHourLabel(s.validTime).split(' ')
+    const prevDate = i === 0 ? '' : bjHourLabel(gridSteps.value[i - 1].validTime).split(' ')[0]
+    // 跨天处插一个日期分隔标签：不占档位宽度，圆点仍然严格对齐时刻
+    return { ...s, date: date || '--', time: time || '--', isDayStart: i > 0 && date !== prevDate }
+  })
+)
 
 const liveScroller = ref(null)
 const fcScroller = ref(null)
@@ -56,6 +80,11 @@ function pick(item) {
 
 function pickDay(day) {
   if (day.date !== activeDay.value) emit('select-day', day.date)
+}
+
+/** 选中网格文件里的某个预报时效 */
+function pickStep(stepInfo) {
+  if (stepInfo.step !== gridActive.value) emit('select-step', stepInfo.step)
 }
 
 /** 滚到最右，让最新档默认可见 */
@@ -101,26 +130,42 @@ watch(() => props.forecast.length, () => nextTick(scrollToLatest))
 
     </div>
 
-    <!-- 预报档位时间轴 -->
+    <!-- 预报档位时间轴：选了网格文件就按文件里的时效排，否则退回 7 天逐日 -->
     <div v-show="mode === 'forecast'" class="timeline">
       <div class="tl-label">
-        预报档位<b>{{ dayLabel }}</b>
+        预报档位<b>{{ gridSteps.length ? (grid.initLabel || '--') : dayLabel }}</b>
       </div>
 
-      <div ref="fcScroller" class="tl-items is-fc">
+      <div ref="fcScroller" class="tl-items is-fc" :class="{ 'is-grid': gridSteps.length }">
         <div class="tl-track">
-          <div
-            v-for="(d, i) in days"
-            :key="d.date"
-            class="tl tl-fc clickable"
-            :class="{ now: d.date === activeDay, first: i === 0 }"
-            :title="`预报 ${d.date}：${d.hi.toFixed(1)}° / ${d.lo.toFixed(1)}°`"
-            @click="pickDay(d)"
-          >
-            <span class="b"></span>
-            <span class="tm">{{ d.week }}<i>{{ d.date }}</i></span>
-          </div>
-          <div v-if="!days.length" class="tl-empty">暂无预报档位</div>
+          <template v-if="gridSteps.length">
+            <template v-for="s in gridCells" :key="s.step">
+              <div v-if="s.isDayStart" class="tl-day">{{ s.date }}</div>
+              <div
+                class="tl tl-fc tl-grid clickable"
+                :class="{ now: s.step === gridActive }"
+                :title="`时效 +${s.step}h · ${s.date} ${s.time}（北京时间）`"
+                @click="pickStep(s)"
+              >
+                <span class="b"></span>
+                <span class="tm num">{{ s.time }}</span>
+              </div>
+            </template>
+          </template>
+          <template v-else>
+            <div
+              v-for="(d, i) in days"
+              :key="d.date"
+              class="tl tl-fc clickable"
+              :class="{ now: d.date === activeDay, first: i === 0 }"
+              :title="`预报 ${d.date}：${d.hi.toFixed(1)}° / ${d.lo.toFixed(1)}°`"
+              @click="pickDay(d)"
+            >
+              <span class="b"></span>
+              <span class="tm">{{ d.week }}<i>{{ d.date }}</i></span>
+            </div>
+            <div v-if="!days.length" class="tl-empty">暂无预报档位</div>
+          </template>
         </div>
       </div>
 

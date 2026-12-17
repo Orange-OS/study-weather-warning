@@ -22,6 +22,12 @@ const trendSeries = computed(() => series.value.slice(-8))
 const forecast = ref(FORECAST)
 /** 全区县逐日预报：{ 'MM-DD': { code: { hi, lo, pp, wx } } }，地图「预报」模式按它着色 */
 const districtDaily = ref({})
+/** 选中的网格文件（含时效列表），选完预报时间轴按它排档 */
+const gridForecast = ref(null)
+/** 选中的网格时效（小时） */
+const gridStep = ref(null)
+/** 七日预报当前跟随的区县（点地图区县或点位时切换），默认长安区 */
+const forecastCode = ref('130102')
 const meta = ref({ ...META, live: false })
 /** 在地图上隐藏的点位（code 列表） */
 const hiddenStations = ref([])
@@ -59,6 +65,29 @@ function toggleStationVisibility(code) {
   const list = hiddenStations.value
   hiddenStations.value = list.includes(code) ? list.filter((c) => c !== code) : [...list, code]
 }
+
+function onGridChange(payload) {
+  gridForecast.value = payload
+  gridStep.value = payload?.steps?.[0]?.step ?? null
+}
+
+/**
+ * 七日预报面板展示的数据：日期与星期沿用代表站那 7 条，
+ * 高低温换成本区县当天的值（districtDaily 里已经按区县存好了，不用再请求）。
+ */
+const displayForecast = computed(() => {
+  const dayMap = districtDaily.value
+  const code = forecastCode.value
+  return forecast.value.map((f) => {
+    const d = dayMap?.[f.date]?.[code]
+    return d ? { ...f, hi: d.hi, lo: d.lo, pp: d.pp, wx: d.wx || f.wx } : f
+  })
+})
+
+/** 七日预报当前展示的区县名（点地图区县时跟着变），找不到就留空不渲染 */
+const forecastDistrictName = computed(
+  () => stations.value.find((s) => s.code === forecastCode.value)?.name || ''
+)
 
 async function refresh() {
   const snap = await loadSnapshot()
@@ -156,23 +185,33 @@ onBeforeUnmount(() => {
               :forecast-day="forecastDay"
               @max-change="mapFull = $event"
               @update:mode="mapMode = $event"
+              @grid-change="onGridChange"
+              @select-station="forecastCode = $event"
             />
             <TimelineBar
               :series="series"
               :times="times"
               :selected-time="selectedTime"
               :meta="meta"
-              :forecast="forecast"
+              :forecast="displayForecast"
               :selected-day="forecastDay"
               :mode="mapMode"
+              :grid="gridForecast"
+              :grid-step="gridStep"
               @select="selectTime"
               @select-day="forecastDay = $event"
               @update:mode="mapMode = $event"
+              @select-step="gridStep = $event"
             />
           </div>
 
           <div class="col right">
-            <ForecastPanel :forecast="forecast" :active-date="forecastDay" />
+            <ForecastPanel
+              :forecast="displayForecast"
+              :active-date="forecastDay"
+              :district-name="forecastDistrictName"
+              @select-date="forecastDay = $event"
+            />
             <RankPanel :stations="viewStations" />
             <PipelinePanel :meta="meta" :live="!!meta.live" :station-count="stations.length" />
           </div>
