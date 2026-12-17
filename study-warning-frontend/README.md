@@ -75,6 +75,14 @@ $env:VITE_API_PROXY = "http://127.0.0.1:8081"
 npm run dev
 ```
 
+头部右侧「返回后台」按钮：优先跳回来源页（`document.referrer`），没有来源时走浏览器历史返回，
+再退回后台地址；后台地址默认 `/admin/`，可用 `VITE_ADMIN_URL` 覆盖：
+
+```powershell
+$env:VITE_ADMIN_URL = "http://192.168.1.8/admin/"
+npm run build
+```
+
 ## 数据对接
 
 `src/api/weather.js` 启动即请求两个接口：

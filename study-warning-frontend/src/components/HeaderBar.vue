@@ -9,6 +9,23 @@ defineProps({
   live: { type: Boolean, default: false }
 })
 
+/** 后台地址：大屏被后台以新标签页打开时优先跳这里，可用 VITE_ADMIN_URL 覆盖 */
+const ADMIN_URL = import.meta.env.VITE_ADMIN_URL || '/admin/'
+
+/** 返回后台：优先回到来源页；无来源则退回浏览器历史；再不行落到后台地址 */
+function goAdmin() {
+  const ref = document.referrer
+  if (ref && ref !== window.location.href) {
+    window.location.href = ref
+    return
+  }
+  if (window.history.length > 1) {
+    window.history.back()
+    return
+  }
+  window.location.href = ADMIN_URL
+}
+
 const now = ref(new Date())
 let timer = null
 
@@ -61,8 +78,16 @@ const dayProgress = computed(() => {
       </div>
     </div>
 
-    <!-- 右：时钟（右侧视觉重心） -->
+    <!-- 右：返回后台按钮 + 时钟（右侧视觉重心） -->
     <div class="h-right">
+      <button class="back-btn" type="button" title="返回后台页面" @click="goAdmin">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M19 12H5" />
+          <path d="M12 19l-7-7 7-7" />
+        </svg>
+        <span>返回后台</span>
+      </button>
       <div class="clock">
         <div class="t num">{{ clock }}</div>
         <div class="d">{{ dateText }}</div>
