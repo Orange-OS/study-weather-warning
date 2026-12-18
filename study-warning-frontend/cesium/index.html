@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>石家庄气象三维地图</title>
+  <script>
+    // Cesium 的工作线程与静态资源由构建脚本复制到同级 cesium-assets 目录
+    window.CESIUM_BASE_URL = new URL('../cesium-assets/', document.baseURI).href
+  </script>
+</head>
+<body>
+  <div id="app"></div>
+  <script type="module" src="/src/cesium/main.js"></script>
+</body>
+</html>
