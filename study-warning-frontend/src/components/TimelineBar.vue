@@ -23,8 +23,35 @@ const props = defineProps({
 
 const emit = defineEmits(['select', 'select-day', 'update:mode', 'select-step'])
 
-/** 实况轴：最近 24 档（约 6 小时），超出可视宽度时横向滚动 */
-const items = computed(() => props.series.slice(-24))
+/**
+ * 实况轴：最近 24 个整点档（≈最近 24 小时），按时间升序从左到右排；
+ * 超出可视宽度时横向滚动；跨天处插入日期分隔标签（不占档位，圆点仍对齐时刻）。
+ * 优先用 times 里的完整时间戳（能区分不同日期），接口不可用时回退 mock 的 series。
+ */
+const items = computed(() => {
+  const raw = (props.times || []).filter(Boolean)
+  if (raw.length) {
+    const recent = [...raw].sort().slice(-24)
+    return recent.map((iso, i) => {
+      const date = String(iso).slice(0, 10)
+      const prevDate = i ? String(recent[i - 1]).slice(0, 10) : ''
+      return {
+        key: iso,
+        iso,
+        date,
+        tm: String(iso).slice(11, 16),
+        isDayStart: i > 0 && date !== prevDate
+      }
+    })
+  }
+  return (props.series || []).slice(-24).map((s) => ({
+    key: s.tm,
+    iso: '',
+    date: '',
+    tm: s.tm,
+    isDayStart: false
+  }))
+})
 
 /** 预报轴：逐日 7 档 */
 const days = computed(() => props.forecast || [])
@@ -51,11 +78,17 @@ const gridCells = computed(() =>
 const liveScroller = ref(null)
 const fcScroller = ref(null)
 
-/** 实况选中档的 HH:mm，用于高亮 */
+/** 实况选中档的完整时间戳（优先）与 HH:mm（回退），用于高亮 */
+const activeIso = computed(() => props.selectedTime || props.times?.[0] || '')
+
 const activeTm = computed(() => {
   const t = props.selectedTime || props.times?.[0] || ''
   return t ? String(t).slice(11, 16) : ''
 })
+
+function isActive(it) {
+  return it.iso ? it.iso === activeIso.value : it.tm === activeTm.value
+}
 
 /** 选中的预报日（默认第一天） */
 const activeDay = computed(() => props.selectedDay || days.value[0]?.date || '')
@@ -74,8 +107,22 @@ function isoOf(tm) {
 }
 
 function pick(item) {
+  if (item.iso) {
+    if (item.iso !== props.selectedTime) emit('select', item.iso)
+    return
+  }
   const iso = isoOf(item.tm)
   if (iso && iso !== props.selectedTime) emit('select', iso)
+}
+
+/** 实况轴滚轮：把竖向滚轮转成横向滚动（鼠标没有横向滚轮也能翻） */
+function onLiveWheel(e) {
+  const el = liveScroller.value
+  if (!el || el.scrollWidth <= el.clientWidth) return
+  const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY
+  if (!delta) return
+  el.scrollLeft += delta
+  e.preventDefault()
 }
 
 function pickDay(day) {
@@ -97,7 +144,7 @@ function scrollToLatest() {
 onMounted(() => nextTick(scrollToLatest))
 
 // 档位变化（换时间/刷新）后重新贴右
-watch(() => props.series.length, () => nextTick(scrollToLatest))
+watch(() => items.value.length, () => nextTick(scrollToLatest))
 watch(() => props.forecast.length, () => nextTick(scrollToLatest))
 </script>
 
@@ -109,22 +156,26 @@ watch(() => props.forecast.length, () => nextTick(scrollToLatest))
         实况档位<b>{{ activeTm || '--:--' }}</b>
       </div>
 
-      <div ref="liveScroller" class="tl-items">
+      <div ref="liveScroller" class="tl-items" @wheel="onLiveWheel">
         <div class="tl-track">
-          <div
-            v-for="(s, i) in items"
-            :key="s.tm"
-            class="tl clickable"
-            :class="{
-              now: s.tm === activeTm,
-              latest: i === items.length - 1
-            }"
-            :title="`查看 ${s.tm} 档实况`"
-            @click="pick(s)"
-          >
-            <span class="b"></span>
-            <span class="tm num">{{ s.tm }}</span>
-          </div>
+          <template v-for="(s, i) in items" :key="s.key">
+            <div v-if="s.isDayStart" class="tl-day obs" :title="`跨天 · ${s.date}`">
+              {{ s.date.slice(5) }}
+            </div>
+            <div
+              class="tl clickable"
+              :class="{
+                now: isActive(s),
+                latest: i === items.length - 1
+              }"
+              :title="s.iso ? `查看 ${s.date} ${s.tm} 档实况` : `查看 ${s.tm} 档实况`"
+              @click="pick(s)"
+            >
+              <span class="b"></span>
+              <span class="tm num">{{ s.tm }}</span>
+            </div>
+          </template>
+          <div v-if="!items.length" class="tl-empty">暂无实况档位</div>
         </div>
       </div>
 

@@ -1,0 +1,8 @@
+@font-face{
+  font-family:"MiSans";
+  src:url("../assets/fonts/misans/MiSansVF.ttf") format("truetype");
+  /* 官方 MiSansVF 可变轴实测范围：150–700 */
+  font-weight:150 700;
+  font-style:normal;
+  font-display:swap;
+}

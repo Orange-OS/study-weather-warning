@@ -1,11 +1,28 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import maplibregl from 'maplibre-gl'
-import { Grid, FullScreen, Picture, RefreshLeft, Location, DataLine, Calendar } from '@element-plus/icons-vue'
+import {
+  Grid,
+  FullScreen,
+  Picture,
+  RefreshLeft,
+  Location,
+  DataLine,
+  Calendar,
+  Brush,
+  Odometer,
+  Histogram,
+  PieChart
+} from '@element-plus/icons-vue'
 import WeatherIcon from './WeatherIcon.vue'
 import DistrictForecastDialog from './DistrictForecastDialog.vue'
-import { tempColor, minus, bjHourLabel } from '../utils/format'
-import { degToDir, loadGridFiles, loadGridSources, loadGridSteps } from '../api/weather'
+import GridSelectFields from './GridSelectFields.vue'
+import { minus, bjHourLabel } from '../utils/format'
+import { colorAt, gradientCss, legendTicks } from '../utils/colorScale'
+import { formatElementTick, formatElementValue, readElementValue } from '../config/elements'
+import { GRID_PARAM_CODES, gridDomain, gridPalette } from '../config/gridParams'
+import { GridOverlay } from '../layers/GridOverlay'
+import { degToDir, loadGridField, loadGridFiles, loadGridSources, loadGridSteps } from '../api/weather'
 
 const props = defineProps({
   stations: { type: Array, required: true },
@@ -17,11 +34,29 @@ const props = defineProps({
   /** 全区县逐日预报 { 'MM-DD': { code: { hi, lo, pp, wx } } } */
   districtDaily: { type: Object, default: () => ({}) },
   /** 选中的预报日（MM-DD） */
-  forecastDay: { type: String, default: '' }
+  forecastDay: { type: String, default: '' },
+  /** 当前地图着色要素（来自要素注册表） */
+  activeElement: { type: Object, required: true },
+  /** 当前要素生效的色卡 */
+  colorScale: { type: Object, required: true },
+  /** 当前要素的着色区间 */
+  colorDomain: { type: Object, required: true },
+  /** 当前模式可选的着色要素 */
+  availableElements: { type: Array, default: () => [] },
+  /** 当前网格时效（小时），与底部时间轴共用 */
+  gridStep: { type: Number, default: null }
 })
 
 /** 地图上报自己的全屏状态与着色模式；模式状态由 App 持有，与右侧竖排栏按钮同源 */
-const emit = defineEmits(['max-change', 'update:mode', 'grid-change', 'select-station'])
+const emit = defineEmits([
+  'max-change',
+  'update:mode',
+  'update:activeElement',
+  'open-color-scale',
+  'grid-change',
+  'update:grid-step',
+  'select-station'
+])
 
 /** 矢量瓦片根地址：由 nginx 反代到 martin，形如 http://host/tiles/ */
 const TILE_BASE = new URL('tiles/', window.location.href).href
@@ -76,30 +111,46 @@ const basemapKey = ref('imagery')
  */
 const basemapOpen = ref(false)
 const layerOpen = ref(false)
+const elementOpen = ref(false)
+
+function openCesium() {
+  window.open(new URL('cesium/', window.location.href).href, '_blank', 'noopener')
+}
 
 // 同时只允许一个弹层展开
 watch(basemapOpen, (v) => {
   if (v) {
     layerOpen.value = false
+    elementOpen.value = false
+    gridOpen.value = false
   }
 })
 watch(layerOpen, (v) => {
   if (v) {
     basemapOpen.value = false
+    elementOpen.value = false
+    gridOpen.value = false
+  }
+})
+watch(elementOpen, (v) => {
+  if (v) {
+    basemapOpen.value = false
+    layerOpen.value = false
+    gridOpen.value = false
   }
 })
 
 /** 叠加图层开关（el-checkbox-group 绑定数组）；点位开关已独立成按钮，不在这里 */
-const layerChecks = ref(['fill', 'border'])
+const layerChecks = ref(['named'])
 
 const layerOptions = [
-  { key: 'fill', label: '区县气温' },
   { key: 'border', label: '区县边界' },
-  { key: 'city', label: '市界轮廓' }
+  { key: 'city', label: '市界轮廓' },
+  { key: 'named', label: '市界/区县界/名称' }
 ]
 
 /** 监测点位总开关：从「叠加图层」弹层里移出来，做成竖排栏上的独立按钮 */
-const stationsOn = ref(true)
+const stationsOn = ref(false)
 
 /** 实际可见点位数 = 全部点位 - 「区县实况」列表里被单点隐藏的 */
 const visibleStationCount = computed(
@@ -108,8 +159,8 @@ const visibleStationCount = computed(
 
 const stationsTitle = computed(() =>
   stationsOn.value
-    ? `监测点位：已显示 ${visibleStationCount.value} 站（点击隐藏）`
-    : `监测点位：已隐藏（点击显示 ${visibleStationCount.value} 站）`
+    ? `监测站点：已显示 ${visibleStationCount.value} 站（点击隐藏）`
+    : `监测站点：已隐藏（点击显示 ${visibleStationCount.value} 站）`
 )
 
 /**
@@ -153,7 +204,36 @@ const ZOOM_BIAS = (() => {
 const mapEl = ref(null)
 const map = shallowRef(null)
 const markerEls = new Map()
-const tip = ref({ show: false, x: 0, y: 0, name: '', code: '', temp: null, hasData: false })
+const tip = ref({
+  show: false,
+  x: 0,
+  y: 0,
+  name: '',
+  code: '',
+  value: null,
+  hasData: false,
+  hasStation: false
+})
+const coordLonEl = ref(null)
+const coordLatEl = ref(null)
+
+function formatLon(value) {
+  return `${Math.abs(value).toFixed(4)}°${value >= 0 ? 'E' : 'W'}`
+}
+
+function formatLat(value) {
+  return `${Math.abs(value).toFixed(4)}°${value >= 0 ? 'N' : 'S'}`
+}
+
+function updateCursorCoord(e) {
+  if (coordLonEl.value) coordLonEl.value.textContent = formatLon(e.lngLat.lng)
+  if (coordLatEl.value) coordLatEl.value.textContent = formatLat(e.lngLat.lat)
+}
+
+function clearCursorCoord() {
+  if (coordLonEl.value) coordLonEl.value.textContent = '--'
+  if (coordLatEl.value) coordLatEl.value.textContent = '--'
+}
 
 const selected = ref(props.stations.find((s) => s.code === '130125') || props.stations[0])
 
@@ -195,14 +275,6 @@ function afterContainerResize() {
   })
 }
 
-const legend = computed(() => {
-  const list = modeStations.value
-  const cold = list.filter((s) => s.t < -0.5).length
-  const near = list.filter((s) => s.t >= -0.5 && s.t < 0.5).length
-  const warm = list.filter((s) => s.t >= 0.5).length
-  return { cold, near, warm }
-})
-
 const windText = computed(() => {
   const s = selected.value
   return `${degToDir(s.wd)} ${s.w.toFixed(1)} km/h`
@@ -210,9 +282,6 @@ const windText = computed(() => {
 
 /** 当前预报日下、全部区县的预报值：{ code: { hi, lo, pp, wx } } */
 const currentDayForecast = computed(() => props.districtDaily?.[props.forecastDay] || {})
-
-/** 选区预报数据是否就绪（没抓到 daily 时地图只能沿用实况着色） */
-const forecastReady = computed(() => Object.keys(currentDayForecast.value).length > 0)
 
 /**
  * 地图着色口径：
@@ -234,6 +303,28 @@ const selectedForecast = computed(() => currentDayForecast.value[selected.value?
 /** 预报温度显示：正值带 +，无数据给 -- */
 const fmtT = (v) => (Number.isFinite(v) ? `${v > 0 ? '+' : ''}${v.toFixed(1)}` : '--')
 
+/** 当前着色要素在某站点上的值：实况取实况字段，预报取当日预报字段 */
+function valueOfStation(s) {
+  return readElementValue(s, props.activeElement, props.mode, currentDayForecast.value)
+}
+
+function stationColor(s) {
+  return colorAt(valueOfStation(s), props.colorScale, props.colorDomain)
+}
+
+/** 图例模型：渐变、刻度、缺失数量全部与地图填色同源 */
+const legendModel = computed(() => {
+  const list = modeStations.value
+  const missing = list.filter((s) => !Number.isFinite(valueOfStation(s))).length
+  const scale = props.colorScale
+  return {
+    gradient: gradientCss(scale),
+    ticks: legendTicks(scale, props.colorDomain, scale.mode === 'adaptive' ? 5 : 7),
+    missing,
+    valid: list.length - missing
+  }
+})
+
 /** 网格数据源面板是否展开：点「预报」才弹出，再点一次收起，切回实况自动收起 */
 const gridOpen = ref(false)
 
@@ -241,13 +332,30 @@ const gridOpen = ref(false)
 function switchMode(next) {
   if (next === 'forecast') {
     const entering = props.mode !== 'forecast'
-    if (entering) emit('update:mode', 'forecast')
+    if (entering) {
+      emit('update:mode', 'forecast')
+      basemapOpen.value = false
+      layerOpen.value = false
+      elementOpen.value = false
+      if (gridDataActive.value) {
+        gridLabelsOn.value = false
+        gridShadeOn.value = false
+        hideGridLayer()
+      }
+    }
     // 首次进入预报就展开面板；已在预报模式时再点一次是开/关切换
     gridOpen.value = entering ? true : !gridOpen.value
     return
   }
-  if (props.mode !== 'observed') emit('update:mode', 'observed')
   gridOpen.value = false
+  if (props.mode !== 'observed') {
+    emit('update:mode', 'observed')
+    if (gridDataActive.value) {
+      gridLabelsOn.value = false
+      gridShadeOn.value = false
+      hideGridLayer()
+    }
+  }
 }
 
 /* ── 预报模式的网格数据源选择：数据源 → 起报时间 → 要素 → 时效 ───────── */
@@ -259,6 +367,17 @@ const gridSourceCode = ref('')
 const gridFileId = ref(null)
 const gridParam = ref('')
 const gridLoading = ref(false)
+const gridLabelsOn = ref(false)
+const gridShadeOn = ref(false)
+const gridField = ref(null)
+const gridFieldLoading = ref(false)
+const gridFieldError = ref('')
+let gridOverlay = null
+let fieldSeq = 0
+let fieldAbort = null
+let sourcesPromise = null
+const fieldCache = new Map()
+const GRID_PARAM_SET = new Set(GRID_PARAM_CODES)
 
 /** 要素编码 → 中文名（表里是 GRIB 短名，直接展示太生硬） */
 const PARAM_LABELS = {
@@ -289,16 +408,71 @@ const paramOptions = computed(() => {
   })
 })
 
+const gridDataActive = computed(() => gridLabelsOn.value || gridShadeOn.value)
+
+const OBSERVED_GRID_STEP = 0.25
+const OBSERVED_GRID_PAD = 0.5
+
+const observedFieldKey = computed(() => {
+  if (!gridDataActive.value || props.mode !== 'observed') return ''
+  const values = props.stations
+    .map((s) => {
+      const value = readElementValue(s, props.activeElement, 'observed')
+      return `${s.code}:${Number.isFinite(value) ? value : ''}`
+    })
+    .join('|')
+  const scaleKey = `${props.colorScale.mode}:${JSON.stringify(props.colorScale.stops)}:${props.colorDomain.min}:${props.colorDomain.max}`
+  return `obs|${props.activeElement.key}|${scaleKey}|${values}`
+})
+
+const gridFieldKey = computed(() => {
+  if (!gridDataActive.value) return ''
+  if (props.mode === 'observed') return observedFieldKey.value
+  if (!gridDataActive.value || !gridFileId.value || props.gridStep == null) return ''
+  if (!GRID_PARAM_SET.has(gridParam.value)) return ''
+  return `forecast|${gridFileId.value}|${gridParam.value}|${props.gridStep}`
+})
+
+const gridLegend = computed(() => {
+  if (props.mode !== 'forecast') return null
+  const field = gridField.value
+  const palette = field ? gridPalette(field.param) : null
+  if (!field || !palette) return null
+  const domain = gridDomain(palette, field.values)
+  return {
+    gradient: gradientCss(palette.scale),
+    ticks: legendTicks(palette.scale, domain, 6),
+    decimals: palette.decimals
+  }
+})
+
+const gridLegendTitle = computed(() => {
+  const field = gridField.value
+  return field ? `${field.label} · ${bjHourLabel(field.validTime)} · ${field.unit}` : '网格数据'
+})
+
+function gridTick(value) {
+  const decimals = gridLegend.value?.decimals ?? 1
+  return String(Number(Number(value).toFixed(decimals)))
+}
+
 /** 起报时间展示：UTC → 北京时间 */
 const initLabel = bjHourLabel
 
-async function loadSourcesOnce() {
-  if (gridSources.value.length) return
-  gridSources.value = await loadGridSources()
-  if (!gridSourceCode.value && gridSources.value.length) {
-    gridSourceCode.value = gridSources.value[0].sourceCode
-    await onSourceChange(gridSourceCode.value)
+function loadSourcesOnce() {
+  if (gridSources.value.length) return Promise.resolve()
+  if (!sourcesPromise) {
+    sourcesPromise = (async () => {
+      gridSources.value = await loadGridSources()
+      if (!gridSourceCode.value && gridSources.value.length) {
+        gridSourceCode.value = gridSources.value[0].sourceCode
+        await onSourceChange(gridSourceCode.value)
+      }
+    })().finally(() => {
+      sourcesPromise = null
+    })
   }
+  return sourcesPromise
 }
 
 async function onSourceChange(code) {
@@ -339,6 +513,250 @@ function emitGrid() {
   })
 }
 
+function onParamChange(value) {
+  gridParam.value = value
+  emitGrid()
+}
+
+function hideGridLayer() {
+  if (fieldAbort) {
+    fieldAbort.abort()
+    fieldAbort = null
+  }
+  fieldSeq++
+  gridFieldLoading.value = false
+  gridOverlay?.setVisible(false)
+}
+
+function observedGridPalette() {
+  return {
+    label: props.activeElement.label,
+    unit: props.activeElement.unit,
+    decimals: props.activeElement.decimals,
+    bounds: props.activeElement.bounds,
+    minSpan: props.activeElement.minSpan,
+    scale: props.colorScale,
+    domain: props.colorDomain
+  }
+}
+
+/** 由当前时次 22 个站点实况按 IDW 插值出规则网格，供实况色斑/数值叠加 */
+function buildObservedField() {
+  const stations = props.stations
+    .map((station) => {
+      const value = readElementValue(station, props.activeElement, 'observed')
+      const lon = Number(station.lon)
+      const lat = Number(station.lat)
+      if (!Number.isFinite(value) || !Number.isFinite(lon) || !Number.isFinite(lat)) return null
+      return { lon, lat, value }
+    })
+    .filter(Boolean)
+  if (!stations.length) return null
+
+  const west = CITY_BBOX.west - OBSERVED_GRID_PAD
+  const south = CITY_BBOX.south - OBSERVED_GRID_PAD
+  const nx = Math.ceil((CITY_BBOX.east + OBSERVED_GRID_PAD - west) / OBSERVED_GRID_STEP) + 1
+  const ny = Math.ceil((CITY_BBOX.north + OBSERVED_GRID_PAD - south) / OBSERVED_GRID_STEP) + 1
+  const east = west + (nx - 1) * OBSERVED_GRID_STEP
+  const north = south + (ny - 1) * OBSERVED_GRID_STEP
+  const values = new Array(nx * ny)
+  let min = Infinity
+  let max = -Infinity
+  let validCount = 0
+  for (let row = 0; row < ny; row++) {
+    const lat = south + row * OBSERVED_GRID_STEP
+    const cosLat = Math.cos((lat * Math.PI) / 180)
+    for (let col = 0; col < nx; col++) {
+      const lon = west + col * OBSERVED_GRID_STEP
+      const nearest = stations
+        .map((station) => {
+          const dy = station.lat - lat
+          const dx = (station.lon - lon) * cosLat
+          return { d2: dx * dx + dy * dy, value: station.value }
+        })
+        .sort((a, b) => a.d2 - b.d2)
+        .slice(0, Math.min(6, stations.length))
+      let sum = 0
+      let weightSum = 0
+      let exact = null
+      for (const point of nearest) {
+        if (point.d2 < 1e-12) {
+          exact = point.value
+          break
+        }
+        const weight = 1 / point.d2
+        sum += point.value * weight
+        weightSum += weight
+      }
+      const value = exact !== null ? exact : weightSum > 0 ? sum / weightSum : null
+      if (!Number.isFinite(value)) continue
+      const rounded = Math.round(value * 1000) / 1000
+      values[row * nx + col] = rounded
+      min = Math.min(min, rounded)
+      max = Math.max(max, rounded)
+      validCount++
+    }
+  }
+  if (!validCount) return null
+  return {
+    source: 'observed',
+    param: `observed:${props.activeElement.key}`,
+    label: props.activeElement.label,
+    unit: props.activeElement.unit,
+    initTime: null,
+    validTime: props.meta?.observedTime || props.meta?.updatedAt || '',
+    nx,
+    ny,
+    west,
+    south,
+    east,
+    north,
+    dlon: OBSERVED_GRID_STEP,
+    dlat: OBSERVED_GRID_STEP,
+    values,
+    min,
+    max,
+    validCount
+  }
+}
+
+function loadObservedGridField() {
+  if (fieldAbort) {
+    fieldAbort.abort()
+    fieldAbort = null
+  }
+  fieldSeq++
+  gridFieldLoading.value = false
+  try {
+    const field = buildObservedField()
+    if (!field) {
+      gridField.value = null
+      gridFieldError.value = '当前实况要素没有可用观测数据'
+      gridOverlay?.setVisible(false)
+      return
+    }
+    gridField.value = field
+    gridFieldError.value = ''
+    gridOverlay?.setField(field, observedGridPalette())
+    syncGridOverlayVisibility()
+  } catch (err) {
+    gridField.value = null
+    gridFieldError.value = err?.message || '实况网格生成失败'
+    gridOverlay?.setVisible(false)
+  }
+}
+
+async function loadGridFieldByKey(key) {
+  if (!key) {
+    hideGridLayer()
+    gridField.value = null
+    if (gridDataActive.value && props.mode === 'forecast' && gridFileId.value && gridParam.value && !GRID_PARAM_SET.has(gridParam.value)) {
+      gridFieldError.value = '当前预报要素不支持网格叠加'
+    } else if (gridDataActive.value && props.mode === 'forecast' && gridFileId.value && props.gridStep == null) {
+      gridFieldError.value = '该起报没有可选时次'
+    } else {
+      gridFieldError.value = ''
+    }
+    return
+  }
+  if (key.startsWith('obs|')) {
+    loadObservedGridField()
+    return
+  }
+  const cached = fieldCache.get(key)
+  if (cached) {
+    if (fieldAbort) {
+      fieldAbort.abort()
+      fieldAbort = null
+    }
+    fieldSeq++
+    gridField.value = cached
+    gridFieldLoading.value = false
+    gridFieldError.value = ''
+    gridOverlay?.setField(cached, gridPalette(cached.param))
+    syncGridOverlayVisibility()
+    return
+  }
+  if (fieldAbort) fieldAbort.abort()
+  const controller = new AbortController()
+  fieldAbort = controller
+  const seq = ++fieldSeq
+  gridFieldLoading.value = true
+  gridFieldError.value = ''
+  gridField.value = null
+  gridOverlay?.setVisible(false)
+  try {
+    const pad = 0.5
+    const bbox = [
+      CITY_BBOX.west - pad,
+      CITY_BBOX.south - pad,
+      CITY_BBOX.east + pad,
+      CITY_BBOX.north + pad
+    ]
+    const data = await loadGridField({
+      fileId: gridFileId.value,
+      param: gridParam.value,
+      step: props.gridStep,
+      bbox,
+      signal: controller.signal
+    })
+    if (seq !== fieldSeq) return
+    const palette = gridPalette(data.param)
+    if (!palette) throw new Error('该要素暂不支持网格叠加')
+    fieldCache.set(key, data)
+    if (fieldCache.size > 8) fieldCache.delete(fieldCache.keys().next().value)
+    gridField.value = data
+    gridFieldError.value = ''
+    gridOverlay?.setField(data, palette)
+    syncGridOverlayVisibility()
+  } catch (err) {
+    if (seq !== fieldSeq || err?.name === 'AbortError') return
+    gridField.value = null
+    gridFieldError.value = err?.message || '网格数据加载失败'
+    gridOverlay?.setVisible(false)
+  } finally {
+    if (seq === fieldSeq) {
+      gridFieldLoading.value = false
+      if (fieldAbort === controller) fieldAbort = null
+    }
+  }
+}
+
+function syncGridOverlayVisibility() {
+  const hasField = !!gridField.value
+  gridOverlay?.setShadeVisible(hasField && gridShadeOn.value)
+  gridOverlay?.setLabelsVisible(hasField && gridLabelsOn.value)
+}
+
+function activateGridData() {
+  if (props.mode === 'forecast') ensureForecastGrid()
+}
+
+function toggleGrid() {
+  gridLabelsOn.value = !gridLabelsOn.value
+  if (gridLabelsOn.value || gridShadeOn.value) activateGridData()
+}
+
+function toggleGridShade() {
+  gridShadeOn.value = !gridShadeOn.value
+  if (gridLabelsOn.value || gridShadeOn.value) activateGridData()
+}
+
+/** 首次叠加时按预报面板同一套默认值取回数据源、起报与时效列表 */
+async function ensureForecastGrid() {
+  await loadSourcesOnce()
+  if (!gridSourceCode.value && gridSources.value.length) {
+    gridSourceCode.value = gridSources.value[0].sourceCode
+  }
+  if (gridDataActive.value && gridSourceCode.value && !gridFiles.value.length && !gridLoading.value) {
+    await onSourceChange(gridSourceCode.value)
+  }
+}
+
+watch(gridFieldKey, (key) => {
+  loadGridFieldByKey(key)
+})
+
 // 面板展开时按需拉一次数据源
 watch(
   gridOpen,
@@ -347,53 +765,6 @@ watch(
   },
   { immediate: true }
 )
-
-/** 气温自适应区间（固定 −2~+2 在温差小的时段用不出层次） */
-const tempRange = computed(() => {
-  const values = modeStations.value.map((s) => s.t)
-  const min = Math.min(...values)
-  const max = Math.max(...values)
-  return { min, max, span: Math.max(0.4, max - min) }
-})
-
-function mixHex(a, b, k) {
-  const pa = [1, 3, 5].map((i) => parseInt(a.substr(i, 2), 16))
-  const pb = [1, 3, 5].map((i) => parseInt(b.substr(i, 2), 16))
-  return '#' + pa.map((v, i) => Math.round(v + (pb[i] - v) * k).toString(16).padStart(2, '0')).join('')
-}
-
-/** 单个温度 → 颜色（与图例色阶一致） */
-function adaptiveColor(t) {
-  const { min, span } = tempRange.value
-  const anchors = [
-    [min, '#1e5aa8'],
-    [min + span * 0.33, '#0e9aa7'],
-    [min + span * 0.66, '#2fa05f'],
-    [min + span, '#dd8a1c']
-  ]
-  if (t <= anchors[0][0]) return anchors[0][1]
-  for (let i = 0; i < anchors.length - 1; i++) {
-    const [t0, c0] = anchors[i]
-    const [t1, c1] = anchors[i + 1]
-    if (t <= t1) return mixHex(c0, c1, (t - t0) / (t1 - t0))
-  }
-  return anchors[anchors.length - 1][1]
-}
-
-/** 矢量瓦片里没有温度字段，按 adcode 生成 match 颜色表达式 */
-const districtMatchColor = computed(() => {
-  const expr = ['match', ['get', 'adcode']]
-  modeStations.value.forEach((s) => expr.push(s.code, adaptiveColor(s.t)))
-  expr.push('#5b7a92')
-  return expr
-})
-
-const FILL_OPACITY = [
-  'case',
-  ['boolean', ['feature-state', 'selected'], false], 0.94,
-  ['boolean', ['feature-state', 'hover'], false], 0.82,
-  0.62
-]
 
 const LINE_WIDTH = ['case', ['boolean', ['feature-state', 'selected'], false], 2.6, 1.3]
 const LINE_COLOR = ['case', ['boolean', ['feature-state', 'selected'], false], '#9ef0ff', 'rgba(150,214,244,.62)']
@@ -455,8 +826,9 @@ function addDistrictLayers(m) {
     source: 'districts',
     'source-layer': DISTRICT_SOURCE,
     paint: {
-      'fill-color': districtMatchColor.value,
-      'fill-opacity': FILL_OPACITY,
+      // 仅作为区县点击、悬浮和双击的命中层，不再按气温填色
+      'fill-color': 'rgba(0,0,0,0)',
+      'fill-opacity': 0,
       'fill-outline-color': 'rgba(0,0,0,0)'
     }
   })
@@ -504,19 +876,117 @@ function setBasemap(key) {
   }
 }
 
+const districtNameMarkers = []
+
+function ringCentroid(ring) {
+  let twice = 0
+  let cx = 0
+  let cy = 0
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const x0 = ring[j][0]
+    const y0 = ring[j][1]
+    const x1 = ring[i][0]
+    const y1 = ring[i][1]
+    const f = x0 * y1 - x1 * y0
+    twice += f
+    cx += (x0 + x1) * f
+    cy += (y0 + y1) * f
+  }
+  if (Math.abs(twice) < 1e-12) return null
+  return { lon: cx / (3 * twice), lat: cy / (3 * twice), area: Math.abs(twice) / 2 }
+}
+
+function geometryCentroid(geometry) {
+  if (!geometry) return null
+  const polygons =
+    geometry.type === 'Polygon'
+      ? [geometry.coordinates]
+      : geometry.type === 'MultiPolygon'
+        ? geometry.coordinates
+        : []
+  let area = 0
+  let lon = 0
+  let lat = 0
+  polygons.forEach((polygon) => {
+    if (!polygon?.length) return
+    const c = ringCentroid(polygon[0])
+    if (!c || !(c.area > 0)) return
+    area += c.area
+    lon += c.lon * c.area
+    lat += c.lat * c.area
+  })
+  return area > 0 ? { lon: lon / area, lat: lat / area, area } : null
+}
+
+function clearDistrictLabels() {
+  districtNameMarkers.forEach((marker) => marker.remove())
+  districtNameMarkers.length = 0
+}
+
+function refreshDistrictLabels() {
+  const m = map.value
+  if (!m || !layerChecks.value.includes('named')) {
+    clearDistrictLabels()
+    return
+  }
+  const features = m.querySourceFeatures('districts', { sourceLayer: DISTRICT_SOURCE })
+  const groups = new Map()
+  features.forEach((feature) => {
+    const code = feature.properties?.adcode
+    if (!code || !feature.geometry) return
+    const c = geometryCentroid(feature.geometry)
+    if (!c || !(c.area > 0)) return
+    let group = groups.get(code)
+    if (!group) {
+      group = { lon: 0, lat: 0, area: 0, name: feature.properties?.name || '' }
+      groups.set(code, group)
+    }
+    group.lon += c.lon * c.area
+    group.lat += c.lat * c.area
+    group.area += c.area
+    if (!group.name && feature.properties?.name) group.name = feature.properties.name
+  })
+  if (!groups.size) {
+    clearDistrictLabels()
+    return
+  }
+  clearDistrictLabels()
+  groups.forEach((group, code) => {
+    const name = group.name || props.stations.find((s) => s.code === code)?.name || code
+    const element = document.createElement('div')
+    element.className = 'district-name-label'
+    element.textContent = name
+    const marker = new maplibregl.Marker({ element, anchor: 'center' })
+      .setLngLat([group.lon / group.area, group.lat / group.area])
+      .addTo(m)
+    districtNameMarkers.push(marker)
+  })
+}
+
+/** 瓦片异步加载时，空闲后补一次区县名称 */
+function refreshDistrictLabelsIfNeeded() {
+  if (layerChecks.value.includes('named') && districtNameMarkers.length < 15) {
+    refreshDistrictLabels()
+  }
+}
+
 /** 应用叠加层开关 */
 function applyLayerState() {
   const m = map.value
   if (!m) return
   const on = (k) => layerChecks.value.includes(k)
+  const named = on('named')
   const setVis = (id, visible) => {
     if (m.getLayer(id)) m.setLayoutProperty(id, 'visibility', visible ? 'visible' : 'none')
   }
-  setVis('districts-fill', on('fill'))
-  setVis('districts-line', on('border'))
-  setVis('city-line', on('city'))
+  setVis('districts-line', on('border') || named)
+  setVis('city-line', on('city') || named)
+  if (named) refreshDistrictLabels()
+  else clearDistrictLabels()
   syncMarkerVisibility()
 }
+
+watch([gridLabelsOn, gridShadeOn, gridField], syncGridOverlayVisibility)
 
 /** 点位显隐 = 独立总开关 + 单站点隐藏列表 */
 function syncMarkerVisibility() {
@@ -535,23 +1005,17 @@ watch(stationsOn, syncMarkerVisibility)
 
 /** 时间轴切换档位、工具条切换实况/预报后，点位数值、区县填色、选中卡都要跟着换 */
 watch(
-  modeStations,
-  (list) => {
+  [modeStations, () => props.activeElement, () => props.colorScale, () => props.colorDomain],
+  () => {
+    const list = modeStations.value
     if (!list?.length || !map.value) return
     list.forEach((s) => {
       const el = markerEls.get(s.code)
       if (!el) return
-      el.style.setProperty('--c', tempColor(s.t))
+      el.style.setProperty('--c', stationColor(s))
       const tag = el.querySelector('.tag')
-      if (tag) tag.innerHTML = `${fmtT(s.t)}°<i>${s.name}</i>`
+      if (tag) tag.innerHTML = `${formatElementValue(valueOfStation(s), props.activeElement)}<i>${s.name}</i>`
     })
-    try {
-      if (map.value.getLayer('districts-fill')) {
-        map.value.setPaintProperty('districts-fill', 'fill-color', districtMatchColor.value)
-      }
-    } catch (e) {
-      /* 图层未就绪 */
-    }
     const cur = props.stations.find((x) => x.code === selected.value.code)
     if (cur) selected.value = cur
   },
@@ -582,14 +1046,16 @@ function bindDistrictInteraction(m) {
     m.getCanvas().style.cursor = 'pointer'
 
     const station = modeStations.value.find((s) => s.code === code)
+    const value = station ? valueOfStation(station) : NaN
     tip.value = {
       show: true,
       x: e.point.x,
       y: e.point.y,
       name: p.name || station?.name || code,
       code,
-      temp: station ? station.t : null,
-      hasData: !!station
+      value,
+      hasData: !!station && Number.isFinite(value),
+      hasStation: !!station
     }
   })
 
@@ -621,9 +1087,9 @@ function renderMarkers() {
   modeStations.value.forEach((s) => {
     const el = document.createElement('div')
     el.className = `mk${s.minor ? ' minor' : ''}${s.code === selected.value.code ? ' active' : ''}`
-    el.style.setProperty('--c', tempColor(s.t))
+    el.style.setProperty('--c', stationColor(s))
     el.innerHTML = `<span class="ring"></span><span class="core"></span>
-      <span class="tag">${fmtT(s.t)}°<i>${s.name}</i></span>`
+      <span class="tag">${formatElementValue(valueOfStation(s), props.activeElement)}<i>${s.name}</i></span>`
     el.addEventListener('click', () => focusStation(s))
     new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat([s.lon, s.lat]).addTo(m)
     markerEls.set(s.code, el)
@@ -661,6 +1127,16 @@ function buildOverlay() {
 
   renderMarkers()
   applyLayerState()
+  gridOverlay = new GridOverlay(m)
+  if (gridDataActive.value && gridField.value) {
+    const palette =
+      gridField.value.source === 'observed'
+        ? observedGridPalette()
+        : gridPalette(gridField.value.param)
+    if (palette) gridOverlay.setField(gridField.value, palette)
+    syncGridOverlayVisibility()
+  }
+  m.on('idle', refreshDistrictLabelsIfNeeded)
   fitToCity(m)
 }
 
@@ -694,6 +1170,8 @@ onMounted(() => {
   map.value.on('load', buildOverlay)
   map.value.on('style.load', buildOverlay)
   setTimeout(buildOverlay, 1200)
+  map.value.on('mousemove', updateCursorCoord)
+  map.value.getCanvas().addEventListener('mouseleave', clearCursorCoord)
 
   // 双击用于弹预报，关掉地图自带的双击缩放免得抢事件
   map.value.doubleClickZoom.disable()
@@ -713,6 +1191,12 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   alive = false
+  if (fieldAbort) fieldAbort.abort()
+  fieldSeq++
+  gridOverlay?.remove()
+  gridOverlay = null
+  clearDistrictLabels()
+  fieldCache.clear()
   cancelAnimationFrame(resizeRaf)
   resizeObserver?.disconnect()
   window.removeEventListener('keydown', onKeydown)
@@ -785,6 +1269,37 @@ onBeforeUnmount(() => {
         </el-checkbox-group>
       </el-popover>
 
+      <el-popover
+        v-model:visible="elementOpen"
+        placement="left"
+        :width="186"
+        trigger="click"
+        popper-class="map-layer-pop"
+      >
+        <template #reference>
+          <el-button
+            class="map-tool has-lbl"
+            :class="{ 'is-on': elementOpen }"
+            :title="`地图着色要素：${activeElement.label}（${activeElement.unit}）`"
+          >
+            <el-icon><Odometer /></el-icon>
+            <span class="mt-t">要素</span>
+          </el-button>
+        </template>
+
+        <div class="lp-h">地图着色要素</div>
+        <el-radio-group
+          :model-value="activeElement.key"
+          class="lp-radios"
+          @change="emit('update:activeElement', $event)"
+        >
+          <el-radio v-for="el in availableElements" :key="el.key" :value="el.key">
+            {{ el.label }}
+          </el-radio>
+        </el-radio-group>
+        <div class="lp-tip">当前：{{ activeElement.label }}（{{ activeElement.unit }}）</div>
+      </el-popover>
+
       <div class="rail-sep"></div>
       <el-button
         class="map-tool has-lbl"
@@ -795,14 +1310,60 @@ onBeforeUnmount(() => {
         <el-icon><DataLine /></el-icon>
         <span class="mt-t">实况</span>
       </el-button>
+      <el-popover
+        v-model:visible="gridOpen"
+        placement="left"
+        :width="286"
+        trigger="manual"
+        popper-class="map-layer-pop"
+      >
+        <template #reference>
+          <el-button
+            class="map-tool has-lbl"
+            :class="{ 'is-on': mode === 'forecast' }"
+            title="地图按选中预报日的最高温着色（预报数据未就绪时沿用实况）"
+            @click="switchMode('forecast')"
+          >
+            <el-icon><Calendar /></el-icon>
+            <span class="mt-t">预报</span>
+          </el-button>
+        </template>
+        <div class="grid-fc grid-fc-pop">
+          <div class="cap">
+            GRID FORECAST
+            <button class="gx" title="收起" @click="gridOpen = false">×</button>
+          </div>
+          <GridSelectFields
+            :sources="gridSources"
+            :source-code="gridSourceCode"
+            :files="gridFiles"
+            :file-id="gridFileId"
+            :param-options="paramOptions"
+            :param="gridParam"
+            :loading="gridLoading"
+            @source="gridSourceCode = $event; onSourceChange($event)"
+            @file="gridFileId = $event; onFileChange($event)"
+            @param="onParamChange"
+          />
+        </div>
+      </el-popover>
       <el-button
         class="map-tool has-lbl"
-        :class="{ 'is-on': mode === 'forecast' }"
-        title="地图按选中预报日的最高温着色（预报数据未就绪时沿用实况）"
-        @click="switchMode('forecast')"
+        :class="{ 'is-on': gridLabelsOn }"
+        :title="mode === 'observed' ? '显示/隐藏实况插值网格的节点数值' : '显示/隐藏当前预报网格的节点数值（数据源、起报、要素沿用预报选择，时次跟随底部时间轴）'"
+        @click="toggleGrid"
       >
-        <el-icon><Calendar /></el-icon>
-        <span class="mt-t">预报</span>
+        <el-icon><Histogram /></el-icon>
+        <span class="mt-t">网格</span>
+      </el-button>
+      <el-button
+        class="map-tool has-lbl"
+        :class="{ 'is-on': gridShadeOn }"
+        :title="mode === 'observed' ? '显示/隐藏实况色斑图' : '显示/隐藏当前预报网格的色斑图'"
+        @click="toggleGridShade"
+      >
+        <el-icon><PieChart /></el-icon>
+        <span class="mt-t">色斑</span>
       </el-button>
       <div class="rail-sep"></div>
 
@@ -813,12 +1374,21 @@ onBeforeUnmount(() => {
         @click="stationsOn = !stationsOn"
       >
         <el-icon><Location /></el-icon>
-        <span class="mt-t">点位</span>
+        <span class="mt-t">站点</span>
       </el-button>
 
       <el-button class="map-tool has-lbl" title="复位视野（市域铺满）" @click="resetView">
         <el-icon><RefreshLeft /></el-icon>
         <span class="mt-t">复位</span>
+      </el-button>
+      <div class="rail-sep"></div>
+      <el-button class="map-tool has-lbl" title="管理当前要素的色阶分级" @click="emit('open-color-scale')">
+        <el-icon><Brush /></el-icon>
+        <span class="mt-t">色阶</span>
+      </el-button>
+      <el-button class="map-tool has-lbl" title="打开 Cesium 三维气象地图" @click="openCesium">
+        <el-icon><Location /></el-icon>
+        <span class="mt-t">三维</span>
       </el-button>
     </div>
 
@@ -829,8 +1399,16 @@ onBeforeUnmount(() => {
     >
       <b>{{ tip.name }}</b>
       <span>{{ tip.code }}</span>
-      <div v-if="tip.hasData">{{ mode === 'forecast' ? '最高温' : '气温' }} {{ tip.temp > 0 ? '+' : '' }}{{ tip.temp?.toFixed(1) }} ℃</div>
-      <div v-else class="na">无监测点</div>
+      <div v-if="tip.hasData">{{ activeElement.label }} {{ formatElementValue(tip.value, activeElement) }}</div>
+      <div v-else class="na">{{ tip.hasStation ? '无数据' : '无监测点' }}</div>
+    </div>
+
+    <div class="map-coord" aria-label="鼠标所在经纬度">
+      <span class="k">经度</span>
+      <b ref="coordLonEl" class="num">--</b>
+      <span class="sep"></span>
+      <span class="k">纬度</span>
+      <b ref="coordLatEl" class="num">--</b>
     </div>
 
     <div class="map-card">
@@ -862,62 +1440,54 @@ onBeforeUnmount(() => {
       </template>
     </div>
 
-    <!-- 预报模式：网格数据源三级选择，选完把时效推给底部时间轴 -->
-    <div v-if="mode === 'forecast' && gridOpen" class="grid-fc" @click.stop>
-      <div class="cap">
-        GRID FORECAST
-        <button class="gx" title="收起" @click="gridOpen = false">×</button>
-      </div>
-      <div class="row">
-        <span class="k">数据源</span>
-        <el-select
-          :model-value="gridSourceCode"
-          size="small"
-          placeholder="选择数据源"
-          popper-class="grid-select-popper"
-          @update:model-value="gridSourceCode = $event; onSourceChange($event)"
-        >
-          <el-option v-for="s in gridSources" :key="s.sourceCode" :label="s.sourceName" :value="s.sourceCode" />
-        </el-select>
-      </div>
-      <div class="row">
-        <span class="k">起报时间</span>
-        <el-select
-          :model-value="gridFileId"
-          size="small"
-          placeholder="选择起报"
-          :disabled="!gridFiles.length"
-          popper-class="grid-select-popper"
-          @update:model-value="gridFileId = $event; onFileChange($event)"
-        >
-          <el-option v-for="f in gridFiles" :key="f.id" :label="initLabel(f.initTime)" :value="f.id" />
-        </el-select>
-      </div>
-      <div class="row">
-        <span class="k">要素</span>
-        <el-select v-model="gridParam" size="small" popper-class="grid-select-popper" @change="emitGrid">
-          <el-option v-for="p in paramOptions" :key="p.value" :label="p.label" :value="p.value" />
-        </el-select>
-      </div>
-    </div>
-
     <div class="map-legend">
-      <div class="h">
-        {{ mode === 'forecast'
-            ? `区县最高温预报 · ${forecastReady ? Object.keys(currentDayForecast).length + ' 站' : '数据未就绪'}`
-            : `区县气温色阶 · ${stations.length} 站` }}
-      </div>
-      <div class="grad"></div>
-      <div class="sc">
-        <span>{{ minus(tempRange.min) }} ℃</span>
-        <span>{{ minus((tempRange.min + tempRange.max) / 2) }} ℃</span>
-        <span>{{ minus(tempRange.max) }} ℃</span>
-      </div>
-      <div class="row">
-        <span class="sw" style="background:#38bdf8;color:#38bdf8"></span>偏冷 {{ legend.cold }}
-        <span class="sw" style="background:#22d3ee;color:#22d3ee;margin-left:10px"></span>接近 0℃ {{ legend.near }}
-        <span class="sw" style="background:#fbbf24;color:#fbbf24;margin-left:10px"></span>偏暖 {{ legend.warm }}
-      </div>
+      <template v-if="gridDataActive && mode === 'forecast'">
+        <div class="h">{{ gridLegendTitle }}</div>
+        <template v-if="gridLegend && gridField">
+          <div class="grad" :style="{ background: gridLegend.gradient }"></div>
+          <div class="sc">
+            <span
+              v-for="tk in gridLegend.ticks"
+              :key="`${tk.percent}-${tk.value}`"
+              :style="{ left: tk.percent + '%' }"
+            >
+              {{ gridTick(tk.value) }}
+            </span>
+          </div>
+          <div class="row">
+            起报 {{ bjHourLabel(gridField.initTime) }} · 有效 {{ bjHourLabel(gridField.validTime) }} ·
+            {{ gridField.validCount }} 点
+          </div>
+        </template>
+        <div v-else class="row">
+          {{ gridFieldLoading ? '网格数据加载中…' : (gridFieldError || '请选择数据源、起报时间与要素') }}
+        </div>
+      </template>
+      <template v-else>
+        <div class="h">
+          {{ activeElement.label }}色阶 · {{ legendModel.valid }} 站 · {{ activeElement.unit }}
+        </div>
+        <div class="grad" :style="{ background: legendModel.gradient }"></div>
+        <div class="sc">
+          <span
+            v-for="tk in legendModel.ticks"
+            :key="`${tk.percent}-${tk.value}`"
+            :style="{ left: tk.percent + '%' }"
+          >
+            {{ formatElementTick(tk.value, activeElement) }}
+          </span>
+        </div>
+        <div v-if="legendModel.missing" class="row">
+          <span
+            class="sw"
+            :style="{ background: colorScale.noDataColor, color: colorScale.noDataColor }"
+          ></span>
+          无数据 {{ legendModel.missing }} 站
+        </div>
+        <div v-if="mode === 'observed' && gridDataActive && gridFieldError" class="row">
+          {{ gridFieldError }}
+        </div>
+      </template>
     </div>
 
     <DistrictForecastDialog v-model="forecastOpen" :district="forecastTarget" />

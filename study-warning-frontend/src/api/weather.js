@@ -40,6 +40,7 @@ const toStation = (row) => ({
   w: Number(row.windSpeed),
   wd: row.windDir,
   p: Number(row.pressure),
+  pr: row.precipitation == null ? NaN : Number(row.precipitation),
   wx: row.weatherText,
   minor: ['130102', '130104', '130105', '130108'].includes(row.locationCode)
 })
@@ -88,6 +89,8 @@ function buildSeries(rows) {
   return [...buckets.entries()]
     .sort((a, b) => (a[0] < b[0] ? -1 : 1))
     .map(([time, list]) => ({
+      // 完整时间戳：实况轴跨天时要用它区分日期、按档位精确选中（同 HH:mm 可能出现在两天）
+      t: time,
       tm: String(time).slice(11, 16),
       avg: Number((list.reduce((s, v) => s + v, 0) / list.length).toFixed(2)),
       max: Math.max(...list),
@@ -208,5 +211,93 @@ export async function loadGridSteps(fileId) {
   } catch (err) {
     console.warn('[grid] 时效接口失败：', err?.message || err)
     return []
+  }
+}
+
+/** 网格场接口错误：带 HTTP 状态，便于区分无数据与网络故障 */
+export class GridFieldError extends Error {
+  constructor(message, status) {
+    super(message)
+    this.name = 'GridFieldError'
+    this.status = status
+  }
+}
+
+/**
+ * 读取指定数据源文件、要素、时效的网格场。
+ * 解码首帧可能较慢，单独放宽到 30 秒，并支持外部 AbortSignal 取消。
+ */
+export async function loadGridField({ fileId, param, step, bbox, signal }) {
+  const controller = new AbortController()
+  let timedOut = false
+  const timer = setTimeout(() => {
+    timedOut = true
+    controller.abort()
+  }, 30000)
+  const onAbort = () => controller.abort()
+  if (signal) {
+    if (signal.aborted) controller.abort()
+    else signal.addEventListener('abort', onAbort, { once: true })
+  }
+  try {
+    const bboxText = Array.isArray(bbox) ? bbox.join(',') : String(bbox)
+    const query = new URLSearchParams({
+      fileId: String(fileId),
+      param: String(param),
+      step: String(step),
+      bbox: bboxText
+    })
+    const res = await fetch(url(`/api/weather/grid/field?${query.toString()}`), {
+      signal: controller.signal
+    })
+    if (!res.ok) {
+      const body = await res.json().catch(() => null)
+      const fallback = res.status === 404 ? '该要素在此时次没有网格数据' : '网格数据加载失败'
+      throw new GridFieldError(body?.message || body?.error || fallback, res.status)
+    }
+    return await res.json()
+  } catch (err) {
+    if (err?.name === 'AbortError') {
+      if (timedOut) throw new GridFieldError('网格数据加载超时', 408)
+      throw err
+    }
+    throw err
+  } finally {
+    clearTimeout(timer)
+    if (signal) signal.removeEventListener('abort', onAbort)
+  }
+}
+
+/* ── 多要素色卡配置 ─────────────────────────────────────────── */
+
+/** 全部要素的生效色卡；失败返回 null，由调用方回退内置默认 */
+export async function loadColorScales() {
+  try {
+    const data = await getJSON('/api/weather/color-scales')
+    return data && typeof data === 'object' && !Array.isArray(data) ? data : null
+  } catch (err) {
+    console.warn('[color-scale] 色卡接口失败，使用内置默认：', err?.message || err)
+    return null
+  }
+}
+
+/** 保存单个要素的色卡；后端校验失败时抛出带原因的错误 */
+export async function saveColorScale(element, scale) {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), TIMEOUT)
+  try {
+    const res = await fetch(url(`/api/weather/color-scales/${encodeURIComponent(element)}`), {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(scale),
+      signal: controller.signal
+    })
+    const body = await res.json().catch(() => null)
+    if (!res.ok) {
+      throw new Error(body?.error || body?.message || `保存色卡失败（HTTP ${res.status}）`)
+    }
+    return body
+  } finally {
+    clearTimeout(timer)
   }
 }

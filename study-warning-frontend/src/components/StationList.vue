@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue'
-import { tempColor, signed } from '../utils/format'
+import { colorAt } from '../utils/colorScale'
+import { formatElementValue, readElementValue } from '../config/elements'
 
 const props = defineProps({
   stations: { type: Array, required: true },
@@ -9,17 +10,46 @@ const props = defineProps({
   /** 当前选中档位 */
   selectedTime: { type: String, default: '' },
   /** 已在地图上隐藏的站点 code */
-  hiddenCodes: { type: Array, default: () => [] }
+  hiddenCodes: { type: Array, default: () => [] },
+  /** 地图当前着色要素 */
+  activeElement: { type: Object, required: true },
+  /** 当前要素的色卡与着色区间 */
+  colorScale: { type: Object, required: true },
+  colorDomain: { type: Object, required: true },
+  /** 实况 / 预报 */
+  mode: { type: String, default: 'observed' },
+  /** 当前预报日的全区县数据（预报模式下取要素字段） */
+  forecastData: { type: Object, default: () => ({}) }
 })
 
 const emit = defineEmits(['update:selectedTime', 'toggleVisibility'])
 
-const sorted = computed(() => [...props.stations].sort((a, b) => b.t - a.t))
-const tMin = computed(() => Math.min(...props.stations.map((s) => s.t)))
-const tMax = computed(() => Math.max(...props.stations.map((s) => s.t)))
-const span = computed(() => Math.max(0.001, tMax.value - tMin.value))
+const valueOf = (s) => readElementValue(s, props.activeElement, props.mode, props.forecastData)
 
-const widthOf = (t) => 22 + ((t - tMin.value) / span.value) * 78
+const sorted = computed(() =>
+  [...props.stations].sort((a, b) => {
+    const va = valueOf(a)
+    const vb = valueOf(b)
+    if (!Number.isFinite(va) && !Number.isFinite(vb)) return 0
+    if (!Number.isFinite(va)) return 1
+    if (!Number.isFinite(vb)) return -1
+    return vb - va
+  })
+)
+
+const finiteValues = computed(() =>
+  props.stations.map(valueOf).filter((v) => Number.isFinite(v))
+)
+const vMin = computed(() => (finiteValues.value.length ? Math.min(...finiteValues.value) : 0))
+const vMax = computed(() => (finiteValues.value.length ? Math.max(...finiteValues.value) : 0))
+const vSpan = computed(() => Math.max(0.001, vMax.value - vMin.value))
+
+const widthOf = (v) => {
+  if (!Number.isFinite(v) || !finiteValues.value.length) return 0
+  return 22 + ((v - vMin.value) / vSpan.value) * 78
+}
+
+const colorOf = (v) => colorAt(v, props.colorScale, props.colorDomain)
 
 /** 2026-12-13T20:00:00 → 20:00（非今天则带日期） */
 function fmtTime(iso) {
@@ -67,17 +97,25 @@ const isHidden = (code) => props.hiddenCodes.includes(code)
     </div>
     <div class="list">
       <div class="lhead">
-        <span>#</span><span>点位</span><span>气温强度</span><span>天气</span><span>气温</span><span>湿度</span><span></span>
+        <span>#</span><span>点位</span><span>{{ activeElement.label }}强度</span><span>天气</span>
+        <span>{{ activeElement.label }}</span><span>湿度</span><span></span>
       </div>
       <div class="lbody">
         <div v-for="(s, i) in sorted" :key="s.code" class="lrow" :class="{ 'is-hidden': isHidden(s.code) }">
           <span class="idx num">{{ String(i + 1).padStart(2, '0') }}</span>
           <span class="nm">{{ s.name }}</span>
           <span class="bar">
-            <i :style="{ width: widthOf(s.t) + '%', background: `linear-gradient(90deg, ${tempColor(s.t)}88, ${tempColor(s.t)})` }"></i>
+            <i
+              :style="{
+                width: widthOf(valueOf(s)) + '%',
+                background: `linear-gradient(90deg, ${colorOf(valueOf(s))}88, ${colorOf(valueOf(s))})`
+              }"
+            ></i>
           </span>
           <span class="wx">{{ s.wx }}</span>
-          <span class="tp num" :style="{ color: tempColor(s.t) }">{{ signed(s.t) }}</span>
+          <span class="tp num" :style="{ color: colorOf(valueOf(s)) }">
+            {{ formatElementValue(valueOf(s), activeElement, false) }}
+          </span>
           <span class="hm num">{{ s.h }}%</span>
           <button
             class="eye"

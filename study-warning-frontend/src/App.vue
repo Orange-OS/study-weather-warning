@@ -9,8 +9,18 @@ import TimelineBar from './components/TimelineBar.vue'
 import ForecastPanel from './components/ForecastPanel.vue'
 import RankPanel from './components/RankPanel.vue'
 import PipelinePanel from './components/PipelinePanel.vue'
+import ColorScaleDialog from './components/ColorScaleDialog.vue'
 import { FORECAST, META, SERIES, STATIONS } from './data/mock'
-import { loadSnapshot } from './api/weather'
+import { loadColorScales, loadSnapshot } from './api/weather'
+import {
+  ELEMENTS,
+  availableElementsFor,
+  createDefaultColorScales,
+  defaultScaleFor,
+  readElementValue,
+  resolveElement
+} from './config/elements'
+import { cloneScale, normalizeScale, resolveDomain, validateScale } from './utils/colorScale'
 
 const stations = ref(STATIONS)
 const stationsByTime = ref({})
@@ -40,11 +50,74 @@ const mapMode = ref('observed')
 const ready = ref(false)
 const scale = ref(1)
 const stageWidth = ref(1920)
+/** 地图当前着色要素 */
+const activeElementKey = ref('temperature')
+/** 各要素已保存的色卡（按 element key 存放） */
+const colorScales = ref(createDefaultColorScales())
+/** 管理弹窗编辑中的草稿预览（只作用于当前着色要素） */
+const colorPreview = ref(null)
+const colorScaleOpen = ref(false)
 
 let refreshTimer = null
 
 /** 「区县实况」列表当前展示的档位数据；未选或该档缺失时退回最新一档 */
 const viewStations = computed(() => stationsByTime.value[selectedTime.value] || stations.value)
+
+/** 当前预报日的全区县预报数据（与地图预报口径一致） */
+const currentDayData = computed(() => districtDaily.value[forecastDay.value] || {})
+
+/** 当前模式可用要素：预报模式只列有对应预报字段的要素 */
+const availableElements = computed(() => availableElementsFor(mapMode.value))
+
+/** 当前着色要素：当前模式下不可用时自动回落第一个可用要素 */
+const activeElement = computed(() => {
+  const list = availableElements.value
+  return list.find((e) => e.key === activeElementKey.value) || list[0] || ELEMENTS[0]
+})
+
+/** 当前要素生效的色卡：管理弹窗预览草稿优先于已保存配置 */
+const activeScale = computed(() => {
+  const key = activeElement.value.key
+  if (colorPreview.value?.element === key) return colorPreview.value.scale
+  return colorScales.value[key] || defaultScaleFor(activeElement.value)
+})
+
+/** 当前要素着色区间：按当前档位/预报日的全部站点计算，点位显隐不影响 */
+const activeDomain = computed(() => {
+  const values = viewStations.value.map((s) =>
+    readElementValue(s, activeElement.value, mapMode.value, currentDayData.value)
+  )
+  return resolveDomain(values, activeScale.value, activeElement.value)
+})
+
+function onScalePreview(payload) {
+  if (payload && payload.element === activeElement.value.key) {
+    const err = validateScale(payload.scale, activeElement.value)
+    colorPreview.value = err ? null : { element: payload.element, scale: cloneScale(payload.scale) }
+  } else {
+    colorPreview.value = null
+  }
+}
+
+function onScaleSaved(payload) {
+  if (!payload?.element) return
+  const el = resolveElement(payload.element)
+  colorScales.value = {
+    ...colorScales.value,
+    [payload.element]: normalizeScale(payload.scale, el)
+  }
+  if (colorPreview.value?.element === payload.element) colorPreview.value = null
+}
+
+async function refreshColorScales() {
+  const data = await loadColorScales()
+  if (!data) return
+  const next = { ...colorScales.value }
+  ELEMENTS.forEach((el) => {
+    if (data[el.key] !== undefined) next[el.key] = normalizeScale(data[el.key], el)
+  })
+  colorScales.value = next
+}
 
 /** 当前查看档位的 HH:mm（头部/KPI/时间轴共用） */
 const viewTimeLabel = computed(() => {
@@ -67,8 +140,15 @@ function toggleStationVisibility(code) {
 }
 
 function onGridChange(payload) {
+  const previousFileId = gridForecast.value?.fileId
   gridForecast.value = payload
-  gridStep.value = payload?.steps?.[0]?.step ?? null
+  const steps = payload?.steps || []
+  if (!steps.length) {
+    gridStep.value = null
+    return
+  }
+  const keep = previousFileId === payload.fileId && steps.some((item) => item.step === gridStep.value)
+  if (!keep) gridStep.value = steps[0].step
 }
 
 /**
@@ -144,6 +224,7 @@ onMounted(() => {
   fit()
   window.addEventListener('resize', fit)
   refresh()
+  refreshColorScales()
   refreshTimer = setInterval(refresh, 60_000)
 })
 
@@ -169,6 +250,11 @@ onBeforeUnmount(() => {
               :stations="viewStations"
               :times="times"
               :hidden-codes="hiddenStations"
+              :active-element="activeElement"
+              :color-scale="activeScale"
+              :color-domain="activeDomain"
+              :mode="mapMode"
+              :forecast-data="currentDayData"
               @toggle-visibility="toggleStationVisibility"
             />
             <TrendChart :series="trendSeries" />
@@ -183,9 +269,17 @@ onBeforeUnmount(() => {
               :mode="mapMode"
               :district-daily="districtDaily"
               :forecast-day="forecastDay"
+              :active-element="activeElement"
+              :color-scale="activeScale"
+              :color-domain="activeDomain"
+              :available-elements="availableElements"
+              :grid-step="gridStep"
               @max-change="mapFull = $event"
               @update:mode="mapMode = $event"
+              @update:active-element="activeElementKey = $event"
               @grid-change="onGridChange"
+              @update:grid-step="gridStep = $event"
+              @open-color-scale="colorScaleOpen = true"
               @select-station="forecastCode = $event"
             />
             <TimelineBar
@@ -216,6 +310,16 @@ onBeforeUnmount(() => {
             <PipelinePanel :meta="meta" :live="!!meta.live" :station-count="stations.length" />
           </div>
         </div>
+
+        <ColorScaleDialog
+          v-model="colorScaleOpen"
+          :scales="colorScales"
+          :elements="ELEMENTS"
+          :active-element-key="activeElement.key"
+          :active-domain="activeDomain"
+          @preview="onScalePreview"
+          @saved="onScaleSaved"
+        />
       </div>
     </div>
   </div>

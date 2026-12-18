@@ -1,5 +1,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import ScenicDecor from './ScenicDecor.vue'
+import ScenicStripe from './ScenicStripe.vue'
 
 // meta / stations / live 仍然接收，避免父组件传参退化成一堆 DOM 属性；
 // 头部目前只保留标题与时钟，不再展示左侧指标与 LIVE 角标。
@@ -56,25 +58,30 @@ const dayProgress = computed(() => {
 
 <template>
   <header>
+    <!-- 四角折角：挪到头部左右两端，框住整个头部（日期 / 标题 / 时钟），不再压在标题两侧的山水线稿上 -->
+    <span class="bf-corner hdc-tl"></span>
+    <span class="bf-corner hdc-tr"></span>
+    <span class="bf-corner hdc-bl"></span>
+    <span class="bf-corner hdc-br"></span>
+
+    <div class="date-left">{{ dateText }}</div>
+    <div class="header-scene left"><ScenicStripe side="left" /></div>
+    <div class="header-scene right"><ScenicStripe side="right" /></div>
+
     <!-- 中：标题（绝对居中，不被两侧内容挤偏，无图标） -->
     <div class="brand-center">
-      <!-- 标题外框：上下收边线 + 四角折角 + 两侧信号条 -->
+      <!-- 标题外框：上下收边线 + 两侧山水线稿；四角折角已移到 header 两端 -->
       <div class="brand-frame">
-        <span class="bf-corner bfc-tl"></span>
-        <span class="bf-corner bfc-tr"></span>
-        <span class="bf-corner bfc-bl"></span>
-        <span class="bf-corner bfc-br"></span>
-
-        <span class="brand-wing l"><i></i><i></i><i></i><i></i></span>
+        <ScenicDecor side="left" />
 
         <div class="brand-line">
           <span class="deco deco-l"></span>
-          <span class="brand-t">石家庄市气象监测与预警大屏</span>
+          <span class="brand-t"><span class="brand-province">河北省</span>石家庄市气象监测与预警大屏</span>
           <span class="deco deco-r"></span>
         </div>
-        <div class="brand-s">SHIJIAZHUANG METEOROLOGICAL MONITORING DASHBOARD</div>
+        <div class="brand-s">HEBEI · SHIJIAZHUANG METEOROLOGICAL MONITORING DASHBOARD</div>
 
-        <span class="brand-wing r"><i></i><i></i><i></i><i></i></span>
+        <ScenicDecor side="right" />
       </div>
     </div>
 
@@ -90,7 +97,6 @@ const dayProgress = computed(() => {
       </button>
       <div class="clock">
         <div class="t num">{{ clock }}</div>
-        <div class="d">{{ dateText }}</div>
       </div>
     </div>
 

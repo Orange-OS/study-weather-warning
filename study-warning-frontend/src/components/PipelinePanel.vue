@@ -43,7 +43,7 @@ defineProps({
       </div>
       <div class="src">
         数据源 {{ meta.source }} /v1/forecast · 点位来自 weather_location<br />
-        写入表 weather_current · weather_daily · 幂等 upsert
+        写入表 weather_current · weather_daily · 幂等 upsert · 字体 MiSans
       </div>
     </div>
   </div>

@@ -39,11 +39,12 @@ html.dark{
   --el-fill-color-blank:#07131d;
   --el-mask-color:rgba(3,9,15,.72);
   --el-font-size-base:12px;
+  --el-font-family:"MiSans","PingFang SC","Microsoft YaHei","Segoe UI",sans-serif;
   --el-border-radius-base:7px;
 }
 html,body{width:100%;height:100%;overflow:hidden;background:var(--bg)}
 body{
-  font-family:"Microsoft YaHei","PingFang SC","Segoe UI",sans-serif;
+  font-family:"MiSans","PingFang SC","Microsoft YaHei","Segoe UI",sans-serif;
   color:var(--text);
   -webkit-font-smoothing:antialiased;
   font-variant-numeric:tabular-nums;
@@ -91,11 +92,11 @@ header:after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:30px
  * 标题：相对 header 水平 + 垂直绝对居中；左右两侧内容不再影响它的位置。
  */
 .brand-center{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
-  min-width:0;text-align:center;pointer-events:none;padding:0 12px}
+  min-width:0;text-align:center;pointer-events:none;padding:0 12px;z-index:1}
 
 /* 标题外框：上下渐隐收边线 + 四角折角 + 两侧信号条，纯装饰不接事件 */
 .brand-frame{position:relative;display:inline-flex;flex-direction:column;align-items:center;
-  padding:7px 62px 6px;
+  padding:8px 126px 7px;
   /* 标题「牌面」底色：左右渐隐，避免硬边 */
   background:linear-gradient(90deg,rgba(7,22,33,0) 0%,rgba(8,27,40,.6) 15%,
     rgba(9,30,44,.66) 50%,rgba(8,27,40,.6) 85%,rgba(7,22,33,0) 100%)}
@@ -105,13 +106,14 @@ header:after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:30px
 .brand-frame:before{top:0}
 .brand-frame:after{bottom:0;box-shadow:0 0 12px rgba(45,212,191,.35)}
 
-/* 四角折角（类名刻意避开 .tl/.tr/.bl/.br：.tl 是时间轴节点的既有类名） */
+/* 四角折角（类名刻意避开 .tl/.tr/.bl/.br：.tl 是时间轴节点的既有类名）
+ * 位置：header 左右两端，框住整个头部，避免压在标题两侧的山水线稿上 */
 .bf-corner{position:absolute;width:15px;height:11px;pointer-events:none;
-  border-color:rgba(94,234,212,.85);border-style:solid;border-width:0}
-.bf-corner.bfc-tl{left:0;top:0;border-left-width:2px;border-top-width:2px;border-top-left-radius:2px}
-.bf-corner.bfc-tr{right:0;top:0;border-right-width:2px;border-top-width:2px;border-top-right-radius:2px}
-.bf-corner.bfc-bl{left:0;bottom:0;border-left-width:2px;border-bottom-width:2px;border-bottom-left-radius:2px}
-.bf-corner.bfc-br{right:0;bottom:0;border-right-width:2px;border-bottom-width:2px;border-bottom-right-radius:2px}
+  z-index:7;border-color:rgba(94,234,212,.85);border-style:solid;border-width:0}
+.bf-corner.hdc-tl{left:10px;top:5px;border-left-width:2px;border-top-width:2px;border-top-left-radius:2px}
+.bf-corner.hdc-tr{right:10px;top:5px;border-right-width:2px;border-top-width:2px;border-top-right-radius:2px}
+.bf-corner.hdc-bl{left:10px;bottom:6px;border-left-width:2px;border-bottom-width:2px;border-bottom-left-radius:2px}
+.bf-corner.hdc-br{right:10px;bottom:6px;border-right-width:2px;border-bottom-width:2px;border-bottom-right-radius:2px}
 
 /* 两侧信号条：由短到长的竖条 + 末端细横线，做出「仪表」感 */
 .brand-wing{position:absolute;top:50%;transform:translateY(-50%);
@@ -144,11 +146,30 @@ header:after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:30px
   background:linear-gradient(180deg,#ffffff,#a9e6ff 55%,#5eead4);
   -webkit-background-clip:text;background-clip:text;color:transparent;
   text-shadow:0 0 28px rgba(94,234,212,.45)}
+.brand-province{font-size:21px;font-weight:600;letter-spacing:2px;margin-right:7px;
+  vertical-align:2px;color:#8fe9e0;-webkit-text-fill-color:#8fe9e0}
 .brand-s{font-size:9px;color:#4f6d82;letter-spacing:3.2px;margin-top:6px;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.scenic-deco{position:absolute;top:50%;transform:translateY(-50%);width:118px;height:48px;
+  color:#7be6dc;opacity:.86;filter:drop-shadow(0 0 6px rgba(45,212,191,.38));
+  pointer-events:none;overflow:visible}
+.scenic-deco.left{left:4px}
+.scenic-deco.right{right:4px}
+.date-left{position:absolute;left:26px;top:50%;transform:translateY(-50%);z-index:2;
+  padding-left:10px;border-left:2px solid rgba(94,234,212,.65);
+  font-size:13px;letter-spacing:1px;color:#a9d8e6;white-space:nowrap;
+  text-shadow:0 0 12px rgba(45,212,191,.25)}
+.header-scene{position:absolute;top:50%;height:48px;transform:translateY(-50%);z-index:0;
+  overflow:hidden;color:#79e5da;opacity:.58;pointer-events:none;
+  filter:drop-shadow(0 0 5px rgba(45,212,191,.28));
+  -webkit-mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent);
+  mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent)}
+.header-scene.left{left:168px;right:calc(50% + 430px)}
+.header-scene.right{left:calc(50% + 430px);right:260px}
+.scenic-stripe{display:block;width:100%;height:100%}
 
 /* 右侧：时钟（右侧视觉重心） */
-.h-right{margin-left:auto;display:flex;align-items:center;gap:18px;flex:none}
+.h-right{position:relative;z-index:2;margin-left:auto;display:flex;align-items:center;gap:18px;flex:none}
 /* 返回后台按钮：与标题同色系的发光描边按钮 */
 .back-btn{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 16px;
   border:1px solid rgba(94,234,212,.55);border-radius:3px;cursor:pointer;
@@ -284,10 +305,13 @@ header:after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:30px
   background:linear-gradient(180deg,rgba(8,20,33,.9),rgba(6,15,25,.82));
   border:1px solid rgba(94,234,212,.22);border-radius:8px;padding:10px 12px}
 .map-legend .h{font-size:11px;color:var(--muted);letter-spacing:1px;margin-bottom:7px}
+/* 渐变由 utils/colorScale.js 按当前要素色卡动态生成，这里只保留尺寸 */
 .map-legend .grad{height:9px;border-radius:5px;
-  /* 这条是「温度色阶」图例，必须与 js 里 adaptiveColor/tempColor 的锚点一致，不随主题色变 */
-  background:linear-gradient(90deg,#1e5aa8,#0e9aa7,#2fa05f,#fbbf24,#fb923c)}
-.map-legend .sc{display:flex;justify-content:space-between;font-size:10px;color:var(--dim);margin-top:5px}
+  background:linear-gradient(90deg,#1e3a8a,#dc2626)}
+/* 刻度按色阶在区间中的实际位置绝对定位，数值由当前要素单位决定 */
+.map-legend .sc{position:relative;height:14px;font-size:9.5px;color:var(--dim);margin-top:5px}
+.map-legend .sc span{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap;
+  font-variant-numeric:tabular-nums}
 .map-legend .row{display:flex;align-items:center;gap:7px;margin-top:9px;font-size:10.5px;color:var(--muted)}
 .map-legend .sw{width:9px;height:9px;border-radius:50%;box-shadow:0 0 8px currentColor}
 
@@ -400,6 +424,80 @@ header:after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:30px
 .df-foot .el-button{color:#8ef0dd}
 .df-foot .el-button:hover{color:#f0fffb;background:rgba(45,212,191,.12)}
 
+/* ═══ 色卡管理弹窗 ═══ */
+.color-scale-dialog.el-dialog{background:linear-gradient(180deg,#0a1c2a,#07131d);
+  border:1px solid rgba(94,234,212,.36);border-radius:12px;padding:0;
+  box-shadow:0 30px 90px rgba(0,0,0,.72)}
+.color-scale-dialog .el-dialog__header{margin:0;padding:14px 20px;
+  border-bottom:1px solid rgba(94,234,212,.16)}
+.color-scale-dialog .el-dialog__body{padding:12px 20px 6px}
+.color-scale-dialog .el-dialog__footer{padding:8px 20px 14px;
+  border-top:1px solid rgba(94,234,212,.12)}
+.color-scale-dialog .el-dialog__headerbtn{top:10px;right:10px}
+.color-scale-dialog .el-dialog__headerbtn .el-dialog__close{color:#7e9aaf;font-size:16px}
+.color-scale-dialog .el-dialog__headerbtn:hover .el-dialog__close{color:#2dd4bf}
+.cs-head{display:flex;align-items:center;gap:10px}
+.cs-badge{font-size:10px;color:#2dd4bf;border:1px solid rgba(45,212,191,.4);
+  background:rgba(45,212,191,.1);padding:2px 8px;border-radius:10px;letter-spacing:1.4px}
+.cs-name{font-size:17px;color:#eefbff;letter-spacing:1.2px}
+.cs-sub{font-size:11px;color:var(--dim);letter-spacing:.6px}
+.cs-tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.cs-tab{padding:4px 11px;border-radius:6px;border:1px solid rgba(94,234,212,.2);
+  background:rgba(9,23,37,.6);color:#9db8ca;font-size:11.5px;cursor:pointer}
+.cs-tab:hover{color:#d6f5ec;border-color:rgba(94,234,212,.45)}
+.cs-tab.on{color:#f0fffb;border-color:rgba(94,234,212,.7);
+  background:rgba(45,212,191,.18);box-shadow:0 0 12px rgba(45,212,191,.18)}
+.cs-body{max-height:590px;overflow-y:auto;padding-right:4px}
+.cs-row{display:flex;align-items:center;gap:10px;margin-bottom:10px;min-height:26px}
+.cs-k{flex:none;width:64px;font-size:11.5px;color:var(--muted);letter-spacing:.4px}
+.cs-hint{margin-left:auto;font-size:10.5px;color:var(--dim)}
+.cs-presets{display:flex;flex-wrap:wrap;gap:6px}
+.cs-preset{padding:3px 9px;border-radius:5px;border:1px solid rgba(94,234,212,.22);
+  background:rgba(9,23,37,.7);color:#bcd6e6;font-size:11px;cursor:pointer}
+.cs-preset:hover{color:#f0fffb;border-color:rgba(94,234,212,.55);background:rgba(45,212,191,.12)}
+.cs-color{width:30px;height:24px;padding:0;border:1px solid rgba(94,234,212,.3);
+  border-radius:5px;background:transparent;cursor:pointer}
+.cs-hex{width:84px;height:24px;padding:0 7px;border-radius:5px;font-size:11px;
+  color:#d6f5ec;background:#081724;border:1px solid rgba(94,234,212,.22);outline:none}
+.cs-hex:focus,.cs-val:focus{border-color:rgba(94,234,212,.6)}
+.cs-stops-head{display:flex;justify-content:space-between;align-items:center;
+  margin:12px 0 6px;font-size:11px;color:var(--muted);letter-spacing:.4px}
+.cs-stops-cols{padding-right:52px}
+.cs-stops{display:flex;flex-direction:column;gap:6px}
+.cs-stop{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:7px;
+  background:rgba(9,23,37,.55);border:1px solid rgba(94,234,212,.1)}
+.cs-idx{width:20px;font-size:10.5px;color:var(--dim)}
+.cs-val{width:104px;height:24px;padding:0 7px;border-radius:5px;font-size:12px;
+  color:#e6f8ff;background:#081724;border:1px solid rgba(94,234,212,.22);outline:none}
+.cs-unit{width:38px;font-size:10.5px;color:var(--dim)}
+.cs-del{width:22px;height:22px;margin-left:auto;padding:0;line-height:1;border-radius:5px;
+  border:1px solid rgba(251,113,133,.22);background:transparent;color:#fb7185;
+  font-size:14px;cursor:pointer}
+.cs-del:hover{border-color:rgba(251,113,133,.6);background:rgba(251,113,133,.12)}
+.cs-del:disabled{opacity:.3;cursor:not-allowed}
+.cs-add{margin-top:7px;padding:3px 10px;border-radius:5px;font-size:11px;cursor:pointer;
+  border:1px dashed rgba(94,234,212,.4);background:transparent;color:#8ef0dd}
+.cs-add:hover{background:rgba(45,212,191,.1);border-color:rgba(94,234,212,.7)}
+.cs-preview{margin-top:14px;padding:10px 12px 8px;border-radius:8px;
+  background:rgba(8,20,33,.7);border:1px solid rgba(94,234,212,.18)}
+.cs-preview-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:7px;
+  font-size:11px;color:var(--muted);letter-spacing:.4px}
+.cs-preview-h span:last-child{font-size:10px;color:var(--dim)}
+.cs-grad{height:14px;border-radius:5px}
+.cs-ticks{position:relative;height:16px;margin-top:5px}
+.cs-ticks span{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap;
+  font-size:10px;color:var(--muted);font-variant-numeric:tabular-nums}
+.cs-preview-note{margin-top:2px;font-size:10.5px;color:var(--dim)}
+.cs-error{margin-top:10px;padding:6px 9px;border-radius:6px;font-size:11.5px;
+  color:#fb7185;background:rgba(251,113,133,.1);border:1px solid rgba(251,113,133,.28)}
+.cs-foot{display:flex;align-items:center;gap:8px}
+.cs-foot .el-button{margin-left:0}
+.cs-admin-link{font-size:10.5px;color:#8ef0dd;text-decoration:none;letter-spacing:.3px}
+.cs-admin-link:hover{color:#f0fffb;text-decoration:underline}
+.cs-dirty{font-size:10.5px;color:var(--dim)}
+.cs-dirty.on{color:#fbbf24}
+.cs-spacer{flex:1}
+
 /*
  * 地图全屏（背景层，默认态）：地图铺满整个屏幕并沉到最底层，
  * 头部 / 左列 / 右列 / 时间轴的位置与尺寸全部保持不变，照旧浮在地图之上。
@@ -417,9 +515,11 @@ header:after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:30px
  */
 /* 地图标题已移除，选中卡上移到原来标题的位置 */
 .screen.map-full .mapwrap .map-card{left:430px;top:100px}
-.screen.map-full .mapwrap .map-legend{left:430px;bottom:186px}
+.screen.map-full .mapwrap .map-coord{left:430px;top:340px}
+/* 图例贴着时间轴上方、与时间轴左缘对齐（时间轴顶边在舞台 y=1002，留 6px 间隙） */
+.screen.map-full .mapwrap .map-legend{left:430px;bottom:84px}
 /* 比例尺跟图例放在一起（图例右侧、底边对齐），不再单独悬在右下面板前 */
-.screen.map-full .mapwrap .maplibregl-ctrl-bottom-right{left:670px;right:auto;bottom:186px}
+.screen.map-full .mapwrap .maplibregl-ctrl-bottom-right{left:670px;right:auto;bottom:84px}
 .screen.map-full .mapwrap .map-tools{top:100px;right:430px}
 .screen.map-full .mapwrap .map-rail{right:430px}
 
@@ -433,6 +533,15 @@ header:after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:30px
   padding-top:11px;border-top:1px dashed rgba(94,234,212,.22)}
 .map-card .grid div{font-size:11px;color:var(--dim)}
 .map-card .grid b{display:block;font-size:14px;color:#dcf6ee;font-weight:600;margin-top:2px}
+
+.map-coord{position:absolute;left:18px;top:250px;z-index:5;display:flex;align-items:center;gap:5px;
+  width:212px;padding:7px 9px;border:1px solid rgba(94,234,212,.3);border-radius:8px;
+  background:linear-gradient(180deg,rgba(9,23,37,.92),rgba(6,16,26,.86));
+  box-shadow:0 8px 24px rgba(0,0,0,.4);backdrop-filter:blur(3px);
+  font-size:10.5px;color:var(--muted);pointer-events:none;white-space:nowrap}
+.map-coord .k{flex:none;color:var(--muted);letter-spacing:.4px}
+.map-coord b{font-size:10.5px;font-weight:600;color:#dff7ff;letter-spacing:0;line-height:1}
+.map-coord .sep{width:1px;height:11px;background:rgba(94,234,212,.25);margin:0 1px}
 
 /* 预报模式的网格数据源选择面板（数据源 / 起报时间 / 要素） */
 .grid-fc{position:absolute;right:64px;top:150px;z-index:6;width:286px;
@@ -454,9 +563,23 @@ header:after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:30px
 .grid-fc .el-select__placeholder,
 .grid-fc .el-select__selected-item{font-size:11.5px;color:#d6f5ec}
 .grid-fc .el-select__caret{color:#7e9aaf;font-size:12px}
+.grid-fc-pop{position:static;right:auto;top:auto;width:auto;background:transparent;
+  border:0;border-radius:0;padding:0;box-shadow:none;backdrop-filter:none}
 .grid-select-popper .el-select-dropdown__item{font-size:12px;height:28px;line-height:28px;color:#c6e0f0}
 .grid-select-popper .el-select-dropdown__item.is-selected{color:#2dd4bf;font-weight:600}
 .grid-select-popper .el-select-dropdown__item.is-hovering{background:rgba(94,234,212,.14)}
+
+/* 网格叠加弹层：沿用预报面板的行布局，但放在 popover 内 */
+.grid-fields .row{display:flex;align-items:center;gap:8px;margin-bottom:7px}
+.grid-fields .row .k{width:54px;flex:none;font-size:11px;color:var(--muted);letter-spacing:.5px}
+.grid-fields .el-select{flex:1;min-width:0}
+.grid-fields .el-select__wrapper{min-height:26px;padding:0 8px;border-radius:6px;
+  background:rgba(9,23,37,.92);box-shadow:0 0 0 1px rgba(94,234,212,.26) inset}
+.grid-fields .el-select__wrapper:hover{box-shadow:0 0 0 1px rgba(94,234,212,.5) inset}
+.grid-fields .el-select__wrapper.is-focused{box-shadow:0 0 0 1px rgba(167,243,208,.7) inset}
+.grid-fields .el-select__placeholder,
+.grid-fields .el-select__selected-item{font-size:11.5px;color:#d6f5ec}
+.grid-fields .el-select__caret{color:#7e9aaf;font-size:12px}
 /* 全屏时与右侧竖排栏留出间隙（rail 左缘在 right:488 附近），纵向对齐地图右中部的空档 */
 .screen.map-full .mapwrap .grid-fc{right:506px;top:582px;left:auto}
 
@@ -478,6 +601,18 @@ header:after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:30px
 .map-tip .na{color:var(--dim)}
 
 /* 地图点位（DOM marker） */
+/* 网格节点数值：小号数字 + 深色底，避免被色斑吃掉 */
+.maplibregl-marker.grid-point-label{z-index:1}
+.grid-point-label{padding:0 3px;border-radius:3px;background:rgba(4,13,22,.62);
+  border:1px solid rgba(94,234,212,.28);color:#f2fbff;font-size:10px;line-height:1.45;
+  font-variant-numeric:tabular-nums;letter-spacing:0;white-space:nowrap;pointer-events:none;
+  text-shadow:0 1px 2px rgba(0,0,0,.85);box-shadow:0 1px 4px rgba(0,0,0,.35)}
+
+.maplibregl-marker.district-name-label{z-index:1}
+.district-name-label{pointer-events:none;color:#eafcff;font-size:12px;font-weight:600;
+  letter-spacing:1px;white-space:nowrap;
+  text-shadow:0 1px 3px rgba(0,0,0,.95),0 0 6px rgba(0,0,0,.85)}
+
 .mk{position:relative;width:0;height:0}
 .mk .ring{position:absolute;left:-15px;top:-15px;width:30px;height:30px;border-radius:50%;
   border:1px solid var(--c);opacity:.35;animation:ring 2.6s ease-out infinite}
@@ -547,6 +682,9 @@ header:after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:30px
   letter-spacing:.3px;white-space:nowrap;text-align:center;line-height:1.2}
 .tl-day:after{content:"";display:block;width:1px;height:12px;margin:2px auto 0;
   background:rgba(94,234,212,.3)}
+/* 实况轴跨天日期：比预报网格轴的日期醒目一点，左右留白把它和两侧圆点分隔开 */
+.tl-day.obs{font-size:10px;color:#8fd3e5;letter-spacing:.6px;padding:0 10px}
+.tl-day.obs:after{background:rgba(94,234,212,.45)}
 .tl-fc.now .vv .hi{color:#ffe0a8}
 .tl-empty{padding:0 14px;font-size:11px;color:var(--dim)}
 /* ── 右：7 日预报 ─────────────────────── */
