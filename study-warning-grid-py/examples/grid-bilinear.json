@@ -1,0 +1,25 @@
+{
+  "source": {
+    "type": "grid",
+    "lon": [113.5, 114.0, 114.5, 115.0],
+    "lat": [37.8, 38.2, 38.6, 39.0],
+    "values": [
+      [0.0, 1.0, 2.0, 3.0],
+      [0.5, 1.5, 2.5, 3.5],
+      [1.0, null, 3.0, 4.0],
+      [1.5, 2.5, 3.5, 4.5]
+    ]
+  },
+  "grid": {"bbox": [113.5, 37.8, 115.0, 39.0], "size": [31, 25]},
+  "interpolation": {"case": "bilinear"},
+  "palette": {
+    "name": "precipitation-demo",
+    "unit": "mm",
+    "bands": [
+      {"min": 0, "max": 1, "color": "#c6dbef"},
+      {"min": 1, "max": 2, "color": "#6baed6"},
+      {"min": 2, "max": 3, "color": "#2171b5"},
+      {"min": 3, "max": null, "color": "#08306b"}
+    ]
+  }
+}

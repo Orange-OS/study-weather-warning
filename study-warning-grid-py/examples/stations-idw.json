@@ -1,0 +1,30 @@
+{
+  "source": {
+    "type": "stations",
+    "points": [
+      {"id": "S1", "lon": 114.0, "lat": 37.7, "value": 5.2},
+      {"id": "S2", "lon": 114.5, "lat": 38.0, "value": 7.1},
+      {"id": "S3", "lon": 114.1, "lat": 38.4, "value": 4.4},
+      {"id": "S4", "lon": 114.9, "lat": 38.2, "value": 8.8},
+      {"id": "S5", "lon": 115.0, "lat": 37.8, "value": 6.0},
+      {"id": "S6", "lon": 114.6, "lat": 38.65, "value": 3.2}
+    ]
+  },
+  "grid": {"bbox": [113.95, 37.75, 115.05, 38.6], "step": 0.05},
+  "interpolation": {
+    "case": "idw",
+    "power": 2,
+    "searchRadiusKm": 80,
+    "extrapolate": true
+  },
+  "palette": {
+    "name": "temperature-demo",
+    "unit": "°C",
+    "bands": [
+      {"min": null, "max": 3, "color": "#313695", "label": "< 3"},
+      {"min": 3, "max": 5, "color": "#4575b4", "label": "3 ~ 5"},
+      {"min": 5, "max": 7, "color": "#fee090", "label": "5 ~ 7"},
+      {"min": 7, "max": null, "color": "#d73027", "label": "≥ 7"}
+    ]
+  }
+}

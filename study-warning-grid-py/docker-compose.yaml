@@ -1,0 +1,43 @@
+name: study-weather-grid
+
+services:
+  weather-grid:
+    build:
+      context: .
+      args:
+        PYTHON_IMAGE: "${PYTHON_IMAGE:-docker.m.daocloud.io/library/python:3.11-slim}"
+        PIP_INDEX_URL: "${PIP_INDEX_URL:-https://mirrors.aliyun.com/pypi/simple/}"
+    image: study-weather-grid-py:0.1.0
+    container_name: study-weather-grid
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Shanghai
+      WEATHER_GRID_MAX_CONCURRENCY: "${WEATHER_GRID_MAX_CONCURRENCY:-1}"
+      WEATHER_GRID_MAX_STATIONS: "${WEATHER_GRID_MAX_STATIONS:-10000}"
+      WEATHER_GRID_MAX_INPUT_GRID_NODES: "${WEATHER_GRID_MAX_INPUT_GRID_NODES:-100000}"
+      WEATHER_GRID_MAX_TARGET_GRID_NODES: "${WEATHER_GRID_MAX_TARGET_GRID_NODES:-50000}"
+      WEATHER_GRID_MAX_RBF_GLOBAL_STATIONS: "${WEATHER_GRID_MAX_RBF_GLOBAL_STATIONS:-1000}"
+      WEATHER_GRID_CORS_ORIGINS: "${WEATHER_GRID_CORS_ORIGINS:-http://192.168.1.8}"
+      WEATHER_GRID_GRIB_ROOT: "${WEATHER_GRID_GRIB_ROOT:-/data/grid}"
+      WEATHER_GRID_MAX_GRIB_NODES: "${WEATHER_GRID_MAX_GRIB_NODES:-20000}"
+    volumes:
+      # 只读挂载后端下载的 GRIB2 台账文件，路径与 weather_grid_file.file_path 相对 weather.grid.root-dir 一致
+      - "${GRID_DATA_DIR:-/opt/study-weather-warning/data/grid}:/data/grid:ro"
+    ports:
+      - "8082:8000"
+    mem_limit: 384m
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "3"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3)"
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
