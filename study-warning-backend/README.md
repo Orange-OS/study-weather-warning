@@ -179,6 +179,18 @@ VALUES ('ECMWF_IFS_ENFO_EP', 'ECMWF 集合概率 0.25°', 'ECMWF_OPEN_DATA', 1,
 > 或把该根证书导入 JVM 信任库后用
 > `-Djavax.net.ssl.trustStore=<your.jks> -Djavax.net.ssl.trustStorePassword=changeit` 启动。
 
+### 网格场接口（地图叠加）
+
+`GET /api/weather/grid/field?fileId=7&param=2t&step=24&bbox=113.025,36.935,115.983,39.263`
+
+- 读取 READY 文件、校验要素在 `paramCodes` 中、时效符合该文件的 `steps_spec`，并限制文件路径必须位于 `weather.grid.root-dir` 下。
+- 实际 GRIB2 解码由独立的网格服务完成：后端把「相对 root-dir 的文件路径、GRIB shortName、step、bbox」发到
+  `weather.grid.decoder-url`（默认 `http://192.168.1.8:8082`，对应 `WEATHER_GRID_DECODER_URL`）的
+  `POST /api/v1/grib/field`。该服务需要只读挂载网格数据目录，并在环境变量 `WEATHER_GRID_GRIB_ROOT` 指向挂载点。
+- 返回体是已经换算单位的子网格：`nx`、`ny`、`west/south/east/north`、`dlon/dlat`、`values`（行优先，第 0 行最南、第 0 列最西，缺测为 `null`）、`min/max/validCount`，以及文件与时间信息。一次最多 20000 个节点。
+- 初版支持 `2t、2d、mn2t6、mx2t6、tp、tprate、10u、10v、10fg6、msl、mucape`；温度 K→℃、降水 m→mm、降水率 m/s→mm/h、风 m/s→km/h、气压 Pa→hPa，CAPE 保持 J/kg。
+- 解码服务不可用返回 503，要素在该时次没有场返回 404；后端对相同查询与裁剪后的响应做 32 条有界缓存，缓存键带文件大小与修改时间。
+
 ## 格点场（网格数据）· 已下线
 
 > **2026-12-15 下线说明**

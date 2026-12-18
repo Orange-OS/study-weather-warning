@@ -93,7 +93,9 @@ docker exec study-warning-web nginx -s reload
 | 路径 | 策略 | 原因 |
 |---|---|---|
 | `/index.html` | `no-store` | 替换包后立即生效 |
+| `/admin/index.html`、`/cesium/index.html` | `no-store` | 独立页面入口同样立即生效 |
 | `/assets/*.js、*.css` | `max-age=604800, immutable` | 文件名带 hash，可长缓存 |
+| `/cesium-assets/` | `max-age=86400` | Cesium 的 Worker 与静态资源不走打包指纹，不做长期不可变缓存 |
 | `/api/*` | 不缓存，反代后端 | 实时数据 |
 | `/tiles/*` | `max-age=300` | 由 PostGIS 动态生成，短缓存便于改库后快速生效 |
 
