@@ -1,23 +1,22 @@
 package com.example.weatherwarning.controller;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.example.weatherwarning.dto.GridFieldView;
 import com.example.weatherwarning.dto.GridStepView;
 import com.example.weatherwarning.entity.GridSource;
 import com.example.weatherwarning.entity.WeatherGridFile;
 import com.example.weatherwarning.mapper.GridSourceMapper;
 import com.example.weatherwarning.mapper.WeatherGridFileMapper;
-import com.example.weatherwarning.util.GridTimes;
-import com.example.weatherwarning.util.GridStepSpec;
+import com.example.weatherwarning.service.GridFieldService;
+import com.example.weatherwarning.service.GridStepService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
@@ -35,6 +34,8 @@ public class GridController {
 
     private final GridSourceMapper sourceMapper;
     private final WeatherGridFileMapper fileMapper;
+    private final GridStepService stepService;
+    private final GridFieldService fieldService;
 
     /**
      * 启用的网格数据源（第一个下拉框），例如 /api/weather/grid/sources
@@ -79,27 +80,21 @@ public class GridController {
         if (file == null || !WeatherGridFile.STATUS_READY.equals(file.getStatus()) || file.getInitTime() == null) {
             return Collections.emptyList();
         }
-        List<Integer> all;
-        try {
-            int initHourUtc = GridTimes.toUtc(file.getInitTime()).getHour();
-            all = GridStepSpec.stepsFor(file.getStepSpec(), initHourUtc);
-        } catch (IllegalArgumentException e) {
-            log.warn("[{}] 时效公式解析失败：{}", file.getSourceCode(), e.getMessage());
-            return Collections.emptyList();
-        }
-        if (CollectionUtils.isEmpty(all)) {
-            return Collections.emptyList();
-        }
-        List<GridStepView> out = new ArrayList<>(all.size());
-        for (Integer step : all) {
-            if (file.getFirstStep() != null && step < file.getFirstStep()) {
-                continue;
-            }
-            if (file.getLastStep() != null && step > file.getLastStep()) {
-                continue;
-            }
-            out.add(new GridStepView(step, file.getInitTime().plusHours(step)));
-        }
-        return out;
+        return stepService.steps(file);
+    }
+
+    /**
+     * 读取某个起报文件、要素与时效的网格场，供地图「网格」叠加层着色。
+     *
+     * <p>例如
+     * /api/weather/grid/field?fileId=7&amp;param=2t&amp;step=24&amp;bbox=113.025,36.935,115.983,39.263</p>
+     */
+    @GetMapping("/field")
+    public GridFieldView field(
+            @RequestParam Long fileId,
+            @RequestParam String param,
+            @RequestParam Integer step,
+            @RequestParam String bbox) {
+        return fieldService.field(fileId, param, step, bbox);
     }
 }

@@ -44,4 +44,13 @@ public class GridProperties {
 
     /** 同时执行的数据源任务数上限 */
     private int maxConcurrentSource = 2;
+
+    /** Python 网格服务地址：/api/v1/grib/field 由它解码 GRIB2 */
+    private String decoderUrl = "http://192.168.1.8:8082";
+
+    /** 网格解码服务连接超时（毫秒） */
+    private int decoderConnectTimeoutMs = 5000;
+
+    /** 网格解码服务读取超时（毫秒）：首次读取大文件索引可能较慢 */
+    private int decoderReadTimeoutMs = 30000;
 }

@@ -31,6 +31,7 @@ services:
       WEATHER_GRID_ENABLED: "${GRID_ENABLED:-true}"
       WEATHER_GRID_ROOT_DIR: "/app/data/grid"
       WEATHER_GRID_RUN_ON_STARTUP: "${GRID_RUN_ON_STARTUP:-false}"
+      WEATHER_GRID_DECODER_URL: "${GRID_DECODER_URL:-http://192.168.1.8:8082}"
     volumes:
       # 业务 jar：只读挂载，更新版本只需替换宿主机上的文件
       - ./docker/artifacts/study-weather-warning.jar:/app/app.jar:ro
