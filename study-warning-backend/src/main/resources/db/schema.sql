@@ -80,6 +80,28 @@ CREATE TABLE IF NOT EXISTS `weather_daily` (
     UNIQUE KEY `uk_loc_date` (`location_code`, `forecast_date`)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT '逐日预报';
 
+-- ------------------------------------------------------------
+-- 多要素色卡配置（地图着色分级，一个要素一行）
+-- config_json 为 version 2 结构，stops.value 直接使用实际要素值（℃ / % / km/h ...）
+-- ------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `weather_color_scale` (
+    `element`     VARCHAR(32)  NOT NULL COMMENT '要素标识：temperature/apparentTemp/humidity/windSpeed/pressure/precipitation/precipProb',
+    `config_json` LONGTEXT     NOT NULL COMMENT 'version 2 色卡配置 JSON，stops.value 为实际要素值',
+    `created_at`  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    `updated_at`  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    PRIMARY KEY (`element`)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '地图着色色卡配置';
+
+-- 初始要素默认色卡（与后端 ColorScaleService / 前端 config/elements.js 的默认值保持一致）
+INSERT IGNORE INTO `weather_color_scale` (`element`, `config_json`) VALUES
+('temperature', '{"version":2,"mode":"fixed","stops":[{"value":-20,"color":"#1e3a8a"},{"value":-10,"color":"#2563eb"},{"value":0,"color":"#0e9aa7"},{"value":10,"color":"#2fa05f"},{"value":20,"color":"#fbbf24"},{"value":30,"color":"#fb923c"},{"value":40,"color":"#dc2626"}],"interpolation":"linear","noDataColor":"#5b7a92"}'),
+('apparentTemp', '{"version":2,"mode":"fixed","stops":[{"value":-25,"color":"#1e3a8a"},{"value":-15,"color":"#2563eb"},{"value":-5,"color":"#0e9aa7"},{"value":5,"color":"#2fa05f"},{"value":15,"color":"#fbbf24"},{"value":25,"color":"#fb923c"},{"value":35,"color":"#dc2626"}],"interpolation":"linear","noDataColor":"#5b7a92"}'),
+('humidity', '{"version":2,"mode":"fixed","stops":[{"value":0,"color":"#8c6d46"},{"value":20,"color":"#b59a6b"},{"value":40,"color":"#c9c77a"},{"value":60,"color":"#7cc576"},{"value":80,"color":"#2fa05f"},{"value":100,"color":"#0e7a5f"}],"interpolation":"linear","noDataColor":"#5b7a92"}'),
+('windSpeed', '{"version":2,"mode":"fixed","stops":[{"value":0,"color":"#2fa05f"},{"value":5,"color":"#9bd03c"},{"value":10,"color":"#fbbf24"},{"value":20,"color":"#fb923c"},{"value":30,"color":"#dc2626"},{"value":50,"color":"#7f1d1d"}],"interpolation":"linear","noDataColor":"#5b7a92"}'),
+('pressure', '{"version":2,"mode":"fixed","stops":[{"value":950,"color":"#1e3a8a"},{"value":980,"color":"#2563eb"},{"value":1000,"color":"#0e9aa7"},{"value":1010,"color":"#e2e8f0"},{"value":1020,"color":"#fbbf24"},{"value":1030,"color":"#fb923c"},{"value":1050,"color":"#dc2626"}],"interpolation":"linear","noDataColor":"#5b7a92"}'),
+('precipitation', '{"version":2,"mode":"fixed","stops":[{"value":0,"color":"#1e5aa8"},{"value":5,"color":"#0e9aa7"},{"value":10,"color":"#2fa05f"},{"value":25,"color":"#fbbf24"},{"value":50,"color":"#fb923c"},{"value":100,"color":"#dc2626"}],"interpolation":"linear","noDataColor":"#5b7a92"}'),
+('precipProb', '{"version":2,"mode":"fixed","stops":[{"value":0,"color":"#1e5aa8"},{"value":20,"color":"#0e9aa7"},{"value":40,"color":"#7ee0c8"},{"value":60,"color":"#fbbf24"},{"value":80,"color":"#fb923c"},{"value":100,"color":"#dc2626"}],"interpolation":"linear","noDataColor":"#5b7a92"}');
+
 
 -- ------------------------------------------------------------
 -- 格点场（网格数据）已下线
