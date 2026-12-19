@@ -43,7 +43,7 @@ study-warning-frontend/
 │   ├── App.vue                 RouterView 出口
 │   ├── router/index.js         登录页、门户、大屏、色卡与三维地图路由
 │   ├── views/LoginView.vue     登录页（前端校验、验证码、记住账号）
-│   ├── views/PortalPage.vue    业务门户（模块卡片 + 系统概况）
+│   ├── views/PortalPage.vue    业务门户（顶栏 + 大屏入口 + 业务模块 + 状态栏）
 │   ├── views/system/SystemLayout.vue   系统管理壳层（左侧菜单树 + 右侧页面）
 │   ├── views/system/ColorScalePage.vue 色卡管理页
 │   ├── config/systemMenu.js    系统管理两级菜单树配置
@@ -94,14 +94,19 @@ npm run dev
 
 - `/login` 为系统入口：账号 / 密码 / 验证码前端校验（默认验证码 `7K2D`，点击可刷新），支持密码显隐与「记住登录状态」；
   校验通过后将演示用户写入 `sessionStorage`（勾选记住时同时写入 `localStorage`），并跳转 `/portal`
-- `/portal` 是系统导航页：点击「进入大屏」跳转 `/dashboard`，「三维地图」跳转 `/weather-3d`，
-  「系统管理」跳转 `/system`；工作台、站点管理等其余模块入口暂以提示告知「页面将在后续阶段接入」
+- `/portal` 是系统导航页，按方案三设计稿布局：顶栏为局徽 / 系统名 / 主导航 / 天气 / 实时时钟 / 用户，
+  中部为系统标题与四个大屏入口，下部为两行八列业务模块，底部为运行状态与版本栏
+- 门户跳转：三张大屏中「气象监测大屏」进入 `/dashboard`，业务模块中「系统设置」进入 `/system`；
+  预警指挥大屏、气象服务大屏、新增大屏和其余业务模块暂以提示告知「将在后续阶段接入」
+- 顶栏「监测预警」同样进入 `/dashboard`，其余主导航项与「全部模块」暂时只给提示
 - 两页共用 1920×1080 基准舞台等比缩放：舞台宽高按视口反算并始终保持至少 1920×1080，
   再随浏览器窗口向外延展背景，16:9 以外的比例也不会出现左右或上下黑边；背景与装饰切图位于
   `src/assets/images/`：`login-bg.webp` 用于登录页，`portal-top-scene.png` 与 `portal-bridge-bottom.png`
   为门户顶、底装饰；大屏中心三张缩略图 `screen-monitor-thumb.svg`、`screen-warning-thumb.svg`、
   `screen-service-thumb.svg` 均由 SVG 代码绘制，不是从设计图裁出的位图切片
-- 本阶段不请求后端接口，所有统计数字以设计稿口径为准，后续接入真实数据时替换页面中的静态值
+- 本阶段不请求后端接口：天气、在线站点 22/22、今日预警发布 2 次、服务覆盖 22 个县（区）、
+  版本 V3.0 等均为设计稿口径的演示值，后续接入真实数据时替换页面中的静态值；
+  日期、星期与时钟为本地实时时间
 
 头部右侧「返回后台」按钮固定通过 Vue Router 进入 `/portal` 系统导航页，不再使用来源页或浏览器历史回退。
 
