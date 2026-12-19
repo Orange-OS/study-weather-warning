@@ -45,6 +45,13 @@ public class GridProperties {
     /** 同时执行的数据源任务数上限 */
     private int maxConcurrentSource = 2;
 
+    /**
+     * 每轮最多处理的起报数（含最新一个）。
+     * <p>设为 1 时退化为「只补最新一个完整起报」；默认 2 可在不漏采的前提下
+     * 让 00z 与 06z 在同一轮补上。调大后一轮耗时和流量会成倍增加。</p>
+     */
+    private int maxInitsPerRound = 2;
+
     /** Python 网格服务地址：/api/v1/grib/field 由它解码 GRIB2 */
     private String decoderUrl = "http://192.168.1.8:8082";
 

@@ -33,9 +33,9 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * <p>一轮做的事：</p>
  * <ol>
  *   <li>按 lookback_hours 回溯出候选起报时间（UTC，按 init_hours 过滤），从新到旧探活；</li>
- *   <li>第一个「末时效索引已存在」的起报即视为跑完，作为本轮目标；</li>
- *   <li>台账里已有 READY 且文件还在 → 跳过（定时任务可随便重跑，天然幂等）；</li>
- *   <li>否则落一行 DOWNLOADING，下载并把该起报所有时效、所有要素拼成一个 GRIB2；</li>
+ *   <li>「末时效索引已存在」的起报视为跑完；台账里已有同口径 READY 且文件还在的跳过，
+ *       但继续往前找更早漏采的完整起报（补漏，最多 {@code max-inits-per-round} 个）；</li>
+ *   <li>对每个待采起报落一行 DOWNLOADING，下载并把该起报所有时效、所有要素拼成一个 GRIB2；</li>
  *   <li>成功置 READY（路径/大小/场数/校验和），失败置 FAILED 留错误原因，下一轮自动重试；</li>
  *   <li>按 retention_days 清理过期文件与台账行。</li>
  * </ol>
@@ -130,44 +130,128 @@ public class GridDownloadService {
     }
 
     private void doSync(GridSource source, GridSyncResult result) {
-        LocalDateTime target = pickLatestComplete(source);
-        if (target == null) {
-            result.setMessage("近 " + lookback(source) + " 小时内暂无可用的完整起报（上游未发布或未跑完）");
+        String paramText = paramText(source);
+        InitPlan plan = planInits(source, nowUtc(), paramText);
+        if (plan.pending.isEmpty()) {
+            result.setSkipped(true);
+            if (plan.readySkipped > 0) {
+                result.setMessage("近 " + lookback(source) + " 小时内可用的完整起报均已就绪（跳过 "
+                        + plan.readySkipped + " 个）");
+            } else {
+                result.setMessage("近 " + lookback(source) + " 小时内暂无可用的完整起报（上游未发布或未跑完）");
+            }
             log.info("[{}] {}", source.getSourceCode(), result.getMessage());
             return;
         }
-        // 台账统一存北京时间；URL 拼装与探活仍按 UTC 计算
-        LocalDateTime initBj = GridTimes.toBj(target);
-        result.setInitTime(initBj);
 
-        WeatherGridFile existing = gridFileMapper.selectBySourceAndInit(source.getId(), initBj);
-        String paramText = paramText(source);
-        if (existing != null
+        int success = 0;
+        int failed = 0;
+        long bytes = 0;
+        int fields = 0;
+        String firstError = null;
+        // 结果里的起报时间取本轮最新尝试的一个，即使全部失败也能从日志定位到档位
+        result.setInitTime(GridTimes.toBj(plan.pending.get(0)));
+        for (LocalDateTime target : plan.pending) {
+            FetchOutcome outcome = fetchOne(source, target, paramText);
+            if (outcome.ready) {
+                if (success == 0) {
+                    result.setStepCount(outcome.stepCount);
+                }
+                success++;
+                bytes += outcome.bytes;
+                fields += outcome.fieldCount;
+            } else {
+                failed++;
+                if (firstError == null) {
+                    firstError = outcome.error;
+                }
+            }
+        }
+        result.setReady(success > 0);
+        result.setBytes(bytes);
+        result.setFieldCount(fields);
+        StringBuilder message = new StringBuilder("本轮补采 ").append(plan.pending.size())
+                .append(" 个起报：成功 ").append(success).append("，失败 ").append(failed);
+        if (plan.readySkipped > 0) {
+            message.append("；另跳过 ").append(plan.readySkipped).append(" 个已就绪起报");
+        }
+        if (firstError != null) {
+            message.append("；首个失败：").append(firstError);
+        }
+        result.setMessage(message.toString());
+        log.info("[{}] {}", source.getSourceCode(), result.getMessage());
+    }
+
+    /**
+     * 规划本轮要采的起报。
+     *
+     * <p>从新到旧遍历 {@code lookback_hours} 内的候选时次：台账已有同口径 READY 文件的直接跳过，
+     * 但<b>继续往前看</b>，把更早漏采的完整起报补上；末时效索引还没出现的时次视为上游未跑完，
+     * 同样继续往前找已完整的。最多取 {@code max-inits-per-round} 个，避免一轮补采太多文件。</p>
+     *
+     * <p>典型的漏采场景：ECMWF 00z 的 360h 索引要到北京 17:30 之后才发布，如果轮询点正好在
+     * 17:30，上一版「只取最新一个完整起报」的逻辑会在下一轮被更新的 06z 挡住，00z 永远轮不到；
+     * 现在会在 23:30 那轮把 00z 和 06z 一起补上。</p>
+     */
+    InitPlan planInits(GridSource source, LocalDateTime nowUtc, String paramText) {
+        InitPlan plan = new InitPlan();
+        int limit = Math.max(1, properties.getMaxInitsPerRound());
+        for (LocalDateTime candidate : GridTimes.candidatesUtc(nowUtc, source.initHourSet(), lookback(source))) {
+            WeatherGridFile existing = gridFileMapper.selectBySourceAndInit(
+                    source.getId(), GridTimes.toBj(candidate));
+            if (isUpToDate(existing, source, paramText)) {
+                plan.readySkipped++;
+                continue;
+            }
+            if (plan.pending.size() >= limit) {
+                break;
+            }
+            if (probeComplete(source, candidate)) {
+                plan.pending.add(candidate);
+            }
+        }
+        return plan;
+    }
+
+    /**
+     * 当前 UTC 时间，抽成方法便于测试固定时间。
+     */
+    LocalDateTime nowUtc() {
+        return GridTimes.nowUtc();
+    }
+
+    /**
+     * 台账行是否已经是「同口径、文件还在」的 READY：是则可以跳过下载。
+     */
+    private boolean isUpToDate(WeatherGridFile existing, GridSource source, String paramText) {
+        return existing != null
                 && WeatherGridFile.STATUS_READY.equals(existing.getStatus())
                 && fileExists(existing.getFilePath())
-                && sameConfig(existing, source, paramText)) {
-            result.setSkipped(true);
-            result.setMessage("起报 " + GridTimes.describe(target) + " 已存在同口径合并文件，跳过");
-            log.info("[{}] {}", source.getSourceCode(), result.getMessage());
-            return;
-        }
-        if (existing != null && WeatherGridFile.STATUS_READY.equals(existing.getStatus())) {
-            log.info("[{}] 起报 {} 已有台账但口径与当前配置不一致（步长/要素/分辨率），按新口径重采",
-                    source.getSourceCode(), GridTimes.describe(target));
-        }
+                && sameConfig(existing, source, paramText);
+    }
 
+    /**
+     * 下载并合并一个起报。成功/失败都写台账，返回值供本轮聚合。
+     */
+    private FetchOutcome fetchOne(GridSource source, LocalDateTime target, String paramText) {
+        // 台账统一存北京时间；URL 拼装与探活仍按 UTC 计算
+        LocalDateTime initBj = GridTimes.toBj(target);
         List<Integer> steps;
         try {
             steps = GridStepSpec.stepsFor(source.getStepsSpec(), target.getHour());
         } catch (IllegalArgumentException e) {
             log.error("[{}] 步长公式非法：{} -> {}", source.getSourceCode(), source.getStepsSpec(), e.getMessage());
-            result.setMessage("步长公式非法：" + e.getMessage());
-            return;
+            return FetchOutcome.failed("步长公式非法：" + e.getMessage());
         }
         if (steps.isEmpty()) {
-            result.setMessage("步长公式解析结果为空");
             log.error("[{}] 步长公式解析结果为空：{}", source.getSourceCode(), source.getStepsSpec());
-            return;
+            return FetchOutcome.failed("步长公式解析结果为空");
+        }
+
+        WeatherGridFile existing = gridFileMapper.selectBySourceAndInit(source.getId(), initBj);
+        if (existing != null && WeatherGridFile.STATUS_READY.equals(existing.getStatus())) {
+            log.info("[{}] 起报 {} 已有 READY 台账但文件缺失或口径变化（步长/要素/分辨率），重新采",
+                    source.getSourceCode(), GridTimes.describe(target));
         }
 
         WeatherGridFile row = existing != null ? existing : new WeatherGridFile();
@@ -207,36 +291,19 @@ public class GridDownloadService {
             row.setCostMs(elapsed(row.getStartTime()));
             gridFileMapper.upsert(row);
 
-            result.setReady(true);
-            result.setStepCount(steps.size());
-            result.setFieldCount(outcome.getFieldCount());
-            result.setBytes(outcome.getFileSize());
-            result.setMessage("合并完成：" + outcome.getFileName());
             log.info("[{}] 起报 {} 入库完成：{} 场 / {} 字节 / {} ms",
                     source.getSourceCode(), GridTimes.describe(target), outcome.getFieldCount(),
                     outcome.getFileSize(), row.getCostMs());
+            return FetchOutcome.ready(steps.size(), outcome.getFieldCount(), outcome.getFileSize());
         } catch (Exception e) {
             row.setStatus(WeatherGridFile.STATUS_FAILED);
             row.setErrorMsg(truncate(e.getClass().getSimpleName() + ": " + e.getMessage(), 900));
             row.setFinishTime(GridTimes.nowBj());
             row.setCostMs(elapsed(row.getStartTime()));
             gridFileMapper.upsert(row);
-            result.setMessage("失败：" + e.getMessage());
             log.error("[{}] 起报 {} 下载合并失败", source.getSourceCode(), GridTimes.describe(target), e);
+            return FetchOutcome.failed(e.getClass().getSimpleName() + ": " + e.getMessage());
         }
-    }
-
-    /**
-     * 从新到旧找第一个「末时效索引已存在」的起报，即认为该起报已发布完整。
-     */
-    private LocalDateTime pickLatestComplete(GridSource source) {
-        for (LocalDateTime candidate : GridTimes.candidatesUtc(
-                GridTimes.nowUtc(), source.initHourSet(), lookback(source))) {
-            if (probeComplete(source, candidate)) {
-                return candidate;
-            }
-        }
-        return null;
     }
 
     /**
@@ -377,5 +444,41 @@ public class GridDownloadService {
      */
     public String rootDir() {
         return Paths.get(properties.getRootDir()).toAbsolutePath().normalize().toString();
+    }
+
+    /**
+     * 一轮的采集中间结果：待采起报（新→旧）与已就绪数。
+     */
+    static final class InitPlan {
+        final List<LocalDateTime> pending = new ArrayList<>();
+        int readySkipped;
+    }
+
+    /**
+     * 单个起报的下载结果，用于把多个起报聚合成一条日志/结果。
+     */
+    private static final class FetchOutcome {
+
+        private final boolean ready;
+        private final int stepCount;
+        private final int fieldCount;
+        private final long bytes;
+        private final String error;
+
+        private FetchOutcome(boolean ready, int stepCount, int fieldCount, long bytes, String error) {
+            this.ready = ready;
+            this.stepCount = stepCount;
+            this.fieldCount = fieldCount;
+            this.bytes = bytes;
+            this.error = error;
+        }
+
+        static FetchOutcome ready(int stepCount, int fieldCount, long bytes) {
+            return new FetchOutcome(true, stepCount, fieldCount, bytes, null);
+        }
+
+        static FetchOutcome failed(String error) {
+            return new FetchOutcome(false, 0, 0, 0L, error);
+        }
     }
 }

@@ -81,6 +81,7 @@ weather:
     default-cron: "0 30 5,11,17,23 * * ?"   # 表里没写 poll_cron 时的兜底
     zone: Asia/Shanghai
     run-on-startup: false          # 启动先跑一轮（调试用）
+    max-inits-per-round: 2         # 每轮最多补采几个起报（含最新；00z 发布晚于轮询点，靠它补漏）
     reconcile-interval-ms: 60000   # 与 weather_grid_source 对账间隔
     max-concurrent-source: 2       # 同时跑几个数据源
 
