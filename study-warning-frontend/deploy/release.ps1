@@ -24,6 +24,15 @@ param(
     [int]$HttpPort = 80
 )
 
+# 远端输出（含接口 JSON 里的中文）是 UTF-8；Windows PowerShell 5.1 默认按控制台代码页（GBK）解码，
+# 会把部署日志里的中文显示成乱码。这里统一按 UTF-8 解码，保证部署日志和校验输出可读。
+try {
+    [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+    $OutputEncoding = [Console]::OutputEncoding
+} catch {
+    # 非交互宿主可能禁止修改控制台编码，忽略即可，不影响发布流程
+}
+
 $ErrorActionPreference = "Continue"
 $root = Split-Path -Parent $PSScriptRoot
 $npm = "D:\JavaEnvironments\Node\npm.cmd"
