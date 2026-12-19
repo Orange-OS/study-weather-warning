@@ -10,8 +10,9 @@
 # 日志与运行时产物
 *.log
 **/logs/
-# 时间轴校验脚本跑出来的临时截图
-**/_time-pick.png
+# 校验脚本输出与本地截图，不入库
+**/_*.png
+study-warning-frontend/preview*.png
 
 # 部署产物与真实凭据，不进代码库
 **/deploy/.env
