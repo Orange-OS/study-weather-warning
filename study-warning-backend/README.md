@@ -125,16 +125,21 @@ GridScheduleRegistry（读表注册 cron，改 poll_cron 一分钟内生效，�
         ▼
 GridDownloadService
   1. 按 lookback_hours 回溯候选起报（按 init_hours 过滤，计算口径是 **UTC**，与 ECMWF 时次一致），从新到旧探活
-  2. 末时效索引存在 ⇒ 该起报已发布完整，作为本轮目标
-  3. 台账已有 READY 且文件还在、**且口径一致**（param_codes/steps_spec/分辨率都没改）⇒ 跳过；
-     改过口径就按新口径重采，避免老文件把新配置永久挡住
-  4. 落一行 DOWNLOADING → GribMerger 合并（按 param_codes 做 Range 下载）→ 置 READY
+  2. 末时效索引存在 ⇒ 该起报已发布完整；
+     台账已有 READY 且文件还在、**且口径一致**（param_codes/steps_spec/分辨率都没改）⇒ 跳过，
+     但**继续往前看**更早的起报，把漏采的完整起报补上（每轮最多 `weather.grid.max-inits-per-round` 个，默认 2）
+  3. 对每个待采起报落一行 DOWNLOADING → GribMerger 合并（按 param_codes 做 Range 下载）→ 置 READY
      失败置 FAILED 留 error_msg，下一轮自动重试
-  5. 按 retention_days 清理过期文件与台账行
+  4. 按 retention_days 清理过期文件与台账行
 ```
 
 合并方式是把 GRIB2 消息按「时效升序」顺序写进同一个文件（GRIB2 本身支持多消息），
 ecCodes / wgrib2 / NetCDF-Java 都能直接按 step 读。要素过滤时相邻字节区间会合并成连续段，减少请求数。
+
+> **为什么要补漏**：ECMWF `00z` 的 360h 末时效索引要到北京时间 17:30 之后才发布。
+> 旧逻辑「只取最新一个完整起报」在 17:30 探活失败后会去采上一轮；等 23:30 再看时，
+> 更新的 `06z` 已经完整并成为目标，`00z` 就永远轮不到了（台账里 08:00 的起报会一直缺失）。
+> 现在按候选顺序逐个判断，已就绪的跳过、缺的补上，`00z` 会在 23:30 那轮和 `06z` 一起采到。
 
 > **时区口径（容易踩）**：台账 `init_time` / `start_time` / `finish_time` 与日志一律是**北京时间**；
 > URL 拼装、探活、候选起报仍按 **UTC** 计算，换算只放在 `util/GridTimes` 一处。
@@ -415,6 +420,7 @@ weather:
     default-cron: "0 30 5,11,17,23 * * ?"   # 表里没写 poll_cron 时的兜底
     zone: Asia/Shanghai
     run-on-startup: false            # 一轮几百 MB，默认不在启动时拉
+    max-inits-per-round: 2           # 每轮最多补采几个起报（含最新；00z 发布晚于轮询点，靠它补漏）
     reconcile-interval-ms: 60000     # 与 weather_grid_source 对账间隔
     max-concurrent-source: 2
 ```
