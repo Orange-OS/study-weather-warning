@@ -3,14 +3,19 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import ConsoleIcon from '../components/console/ConsoleIcon.vue'
 import WeatherIcon from '../components/WeatherIcon.vue'
-import { useConsoleStage } from '../composables/useConsoleStage'
 import monitorThumb from '../assets/images/screen-monitor-thumb.svg'
 import warningThumb from '../assets/images/screen-warning-thumb.svg'
 import serviceThumb from '../assets/images/screen-service-thumb.svg'
 
 const router = useRouter()
-/** 舞台按 1920×1080 等比缩放，16:9 以外的窗口把背景继续铺满 */
-const { scale, stageWidth, stageHeight } = useConsoleStage()
+/** 平面满幅：宽、高分别按 1920×1080 反算缩放比，任何窗口都铺满且没有黑边 */
+const scaleX = ref(1)
+const scaleY = ref(1)
+
+function fit() {
+  scaleX.value = (window.innerWidth || 1920) / 1920
+  scaleY.value = (window.innerHeight || 1080) / 1080
+}
 
 const toast = ref('')
 let toastTimer = null
@@ -121,12 +126,15 @@ function openModule(item) {
 }
 
 onMounted(() => {
+  fit()
+  window.addEventListener('resize', fit)
   clockTimer = window.setInterval(() => {
     now.value = new Date()
   }, 1000)
 })
 
 onBeforeUnmount(() => {
+  window.removeEventListener('resize', fit)
   window.clearInterval(clockTimer)
   window.clearTimeout(toastTimer)
 })
@@ -134,17 +142,10 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="portal-page" translate="no">
-    <div
-      class="portal-stage"
-      :style="{
-        width: `${stageWidth}px`,
-        height: `${stageHeight}px`,
-        transform: `translate(-50%, -50%) scale(${scale})`
-      }"
-    >
-      <!-- 背景切图：顶部山塔 1920×187、底部石桥 1920×255，均按舞台宽度铺满 -->
-      <img class="portal-art portal-art-top" src="../assets/images/portal-top-scene.png" alt="" aria-hidden="true" />
-      <img class="portal-art portal-art-bottom" src="../assets/images/portal-bridge-bottom.png" alt="" aria-hidden="true" />
+    <div class="portal-stage" :style="{ transform: `translate(-50%, -50%) scale(${scaleX}, ${scaleY})` }">
+      <!-- 背景切图保持原始比例铺满全宽：顶部山塔带在标题之后、底部石桥带在状态栏之后 -->
+      <img class="portal-art portal-art-mountains" src="../assets/images/portal-mountains.png" alt="" aria-hidden="true" />
+      <img class="portal-art portal-art-bridge" src="../assets/images/portal-bridge.png" alt="" aria-hidden="true" />
 
       <div class="portal-shell">
         <header class="portal-header">
@@ -357,7 +358,7 @@ onBeforeUnmount(() => {
   position: fixed;
   inset: 0;
   overflow: hidden;
-  background: radial-gradient(120% 100% at 50% 18%, #0a1c33 0%, #061223 45%, #02080f 100%);
+  background: radial-gradient(120% 100% at 50% 18%, #0a1c33 0%, #061223 45%, #060d16 100%);
   color: #e8f0f7;
   font-family: "MiSans", "PingFang SC", "Microsoft YaHei", sans-serif;
 }
@@ -365,31 +366,33 @@ onBeforeUnmount(() => {
   position: absolute;
   left: 50%;
   top: 50%;
+  width: 1920px;
+  height: 1080px;
   transform-origin: center;
 }
 .portal-art {
   position: absolute;
   left: 0;
   width: 100%;
+  height: auto;
   z-index: 0;
   pointer-events: none;
 }
-.portal-art-top {
+/* 山塔带：原始 1920×430，只按宽度等比铺满，上下羽化后垫在大标题后面 */
+.portal-art-mountains {
   top: 0;
-  height: 400px;
-  object-fit: cover;
-  object-position: center top;
-  opacity: .82;
-  filter: brightness(.94) saturate(.9);
-  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 44%, rgba(0, 0, 0, .5) 74%, transparent 100%);
-  mask-image: linear-gradient(180deg, #000 0%, #000 44%, rgba(0, 0, 0, .5) 74%, transparent 100%);
+  opacity: .88;
+  filter: brightness(.92) saturate(.9);
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 9%, #000 70%, transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0%, #000 9%, #000 70%, transparent 100%);
 }
-.portal-art-bottom {
+/* 桥带：原始 1920×255，原始比例贴底，上沿羽化，压暗并降低橙色反光 */
+.portal-art-bridge {
   bottom: 0;
-  height: 255px;
-  object-fit: cover;
-  object-position: center bottom;
-  filter: brightness(.9) saturate(.85);
+  opacity: .98;
+  filter: brightness(.86) saturate(.62);
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 26%);
+  mask-image: linear-gradient(180deg, transparent 0%, #000 26%);
 }
 
 .portal-shell {
@@ -656,8 +659,8 @@ onBeforeUnmount(() => {
 .portal-hero {
   position: relative;
   flex: none;
-  height: 338px;
-  padding-top: 26px;
+  height: 318px;
+  padding-top: 6px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -773,7 +776,7 @@ onBeforeUnmount(() => {
   overflow: hidden;
   border: 1px solid rgba(94, 180, 225, .3);
   border-radius: 10px;
-  background: #061321;
+  background: rgba(10, 22, 36, .72);
   cursor: pointer;
   transition: border-color .18s, box-shadow .18s, transform .18s;
 }
@@ -798,7 +801,8 @@ onBeforeUnmount(() => {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  opacity: .92;
+  opacity: .95;
+  filter: brightness(1.15) saturate(1.05);
 }
 .screen-top {
   position: absolute;
@@ -1052,7 +1056,7 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 18px;
   padding: 0 42px 0 46px;
-  background: linear-gradient(180deg, rgba(2, 8, 14, 0) 0%, rgba(2, 8, 14, .48) 48%, rgba(2, 8, 14, .78) 100%);
+  background: linear-gradient(180deg, transparent, rgba(6, 13, 22, .85));
 }
 .footer-status {
   display: flex;
