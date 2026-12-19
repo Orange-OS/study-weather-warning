@@ -4,8 +4,6 @@
 
 当前入口为 `/login` 登录页与 `/portal` 业务门户，登录后从门户进入监测大屏、三维地图和系统管理；登录与门户暂不接后端接口，数据为设计稿口径的前端演示值。
 
-![大屏预览](preview.png)
-
 ## 技术栈
 
 | 项 | 版本 | 用途 |
@@ -67,10 +65,6 @@ study-warning-frontend/
 │       ├── PipelinePanel.vue   数据链路状态
 │       ├── WeatherIcon.vue     天气图标（内联 SVG，无图标字体依赖）
 │       └── console/ConsoleIcon.vue  登录页 / 门户线性图标
-├── preview.png                 设计稿 1920×1080
-├── preview@2x.png              高清 3840×2160
-├── preview-grid.png            接入格点色斑后的实拍（1120 格点场）
-├── preview-live-grid.png       线上实拍（192.168.1.8，22:00 场，-15.9~-3.4℃）
 └── dist/                       构建产物（npm run build）
 ```
 
@@ -151,10 +145,10 @@ npm run dev
 |---|---|
 | `GET /api/weather/current` | 取最新一档（按 `dataTime` 归并）→ 地图点位、KPI、排行、列表 |
 | `GET /api/weather/daily?locationCode=130102` | 取 7 天预报 → 右侧预报面板 |
-| `GET /api/weather/grid?variable=temperature_2m` | 最新一场格点场（nx×ny + 一维数组）→ 地图色斑与图例 |
+| `GET /api/weather/grid/field?fileId=…&param=…&step=…&bbox=…` | ECMWF GRIB2 网格场 → 地图色斑与图例 |
 
-格点接口单独封装在 `src/api/grid.js`：404 / 超时都返回 `null`，地图照常显示点位，只把「格点」徽标置灰，
-不会因为上游没出数把整屏拖回快照。
+网格接口也在 `src/api/weather.js` 中（`loadGridSources / loadGridFiles / loadGridSteps / loadGridField`）：
+404 / 超时返回 `null`，地图照常显示点位，只把对应徽标置灰，不会因为上游没出数把整屏拖回快照。
 
 - 每 60 秒重新拉取一次（`views/DashboardView.vue`）
 - 请求失败或 4 秒超时 → 自动回退 `src/data/mock.js` 快照，页头状态由 `DATA LIVE` 变为 `SNAPSHOT`
@@ -229,14 +223,12 @@ node scripts/prepare-districts.mjs               # 拉 DataV 边界 → build/di
 node scripts/export-districts-sql.mjs            # 生成 PostGIS 导入 SQL（交给 martin 出瓦片）
 node scripts/state-map.mjs http://192.168.1.8/   # 读线上地图状态：class / 滤镜 / 瓦片源 / 填充 / zoom
 node scripts/check-header.mjs http://192.168.1.8/ # 检查头部布局是否溢出、指标取值
-node scripts/verify-offline.mjs http://192.168.1.8/  # 屏蔽全部瓦片域名，验证离线色块模式
 node scripts/verify-tiles.mjs http://192.168.1.8/    # 验证前端确实走 martin 矢量瓦片
-node scripts/check-fullscreen.mjs http://192.168.1.8/  # 验证地图全屏按钮的尺寸与 toggle
 node scripts/check-size.mjs http://192.168.1.8/        # 多分辨率下测舞台缩放与左右留边
 node scripts/check-layers.mjs http://192.168.1.8/      # 验证图层控制：面板、底图切换、叠加层开关
 node scripts/check-dblclick.mjs http://192.168.1.8/    # 验证双击区县弹出 7 天预报
-node scripts/shot-wide.mjs http://192.168.1.8/ preview-wide.png 3440 1440   # 指定视口截图
-node scripts/final-shot.mjs http://192.168.1.8/ preview.png 1   # 等渲染完成后截图（1=1x，2=2x）
+node scripts/shot-wide.mjs http://192.168.1.8/ preview-wide.png 3440 1440   # 指定视口截图（输出目录已忽略）
+node scripts/final-shot.mjs http://192.168.1.8/ preview.png 1   # 等渲染完成后截图（1=1x，2=2x，输出不入库）
 ```
 
 ## 注意事项

@@ -61,7 +61,6 @@ npm run build    # 产物 dist/，可丢给 nginx 或后端 static
 ```
 
 - 大屏源码：[study-warning-frontend/src/App.vue](study-warning-frontend/src/App.vue)
-- 设计稿：[preview.png](study-warning-frontend/preview.png) · [preview@2x.png](study-warning-frontend/preview@2x.png)
 - 前端说明：[study-warning-frontend/README.md](study-warning-frontend/README.md)
 
 ## 部署
