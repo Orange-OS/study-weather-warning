@@ -1,5 +1,4 @@
 import { defineConfig } from 'vite'
-import { resolve } from 'node:path'
 import vue from '@vitejs/plugin-vue'
 import AutoImport from 'unplugin-auto-import/vite'
 import Components from 'unplugin-vue-components/vite'
@@ -25,8 +24,8 @@ export default defineConfig({
       }))
     })
   ],
-  // 相对路径产物，方便直接丢到 nginx / 后端的 static 目录
-  base: './',
+  // Vue Router 使用 HTML5 History，资源必须从站点根路径解析
+  base: '/',
   server: {
     port: 5173,
     proxy: {
@@ -37,14 +36,6 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     assetsDir: 'assets',
-    chunkSizeWarningLimit: 1600,
-    rollupOptions: {
-      input: {
-        // 监控大屏与独立色卡管理页（/admin/）共用同一套依赖和色卡逻辑
-        main: resolve(__dirname, 'index.html'),
-        admin: resolve(__dirname, 'admin/index.html'),
-        cesium: resolve(__dirname, 'cesium/index.html')
-      }
-    }
+    chunkSizeWarningLimit: 1600
   }
 })

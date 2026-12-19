@@ -5,5 +5,13 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import 'element-plus/theme-chalk/dark/css-vars.css'
 import './styles/main.css'
 import App from './App.vue'
+import router from './router'
 
-createApp(App).mount('#app')
+// Cesium 的工作线程与静态资源由 vite-plugin-static-copy 复制到该目录。
+// 在路由懒加载三维地图页之前设置，保证首次进入 /weather-3d 时也能找到资源。
+window.CESIUM_BASE_URL = new URL(
+  `${import.meta.env.BASE_URL}cesium-assets/`,
+  window.location.origin
+).href
+
+createApp(App).use(router).mount('#app')

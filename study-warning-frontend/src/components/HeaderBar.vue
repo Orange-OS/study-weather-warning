@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import ScenicDecor from './ScenicDecor.vue'
 import ScenicStripe from './ScenicStripe.vue'
 
@@ -11,21 +12,12 @@ defineProps({
   live: { type: Boolean, default: false }
 })
 
-/** 后台地址：大屏被后台以新标签页打开时优先跳这里，可用 VITE_ADMIN_URL 覆盖 */
-const ADMIN_URL = import.meta.env.VITE_ADMIN_URL || '/admin/'
+/** 返回系统导航页：不依赖来源页或浏览器历史，固定进入门户 */
+const router = useRouter()
 
-/** 返回后台：优先回到来源页；无来源则退回浏览器历史；再不行落到后台地址 */
+/** 返回后台：先回到系统导航页，再从导航进入各管理页面 */
 function goAdmin() {
-  const ref = document.referrer
-  if (ref && ref !== window.location.href) {
-    window.location.href = ref
-    return
-  }
-  if (window.history.length > 1) {
-    window.history.back()
-    return
-  }
-  window.location.href = ADMIN_URL
+  router.push({ name: 'portal' })
 }
 
 const now = ref(new Date())
@@ -76,10 +68,10 @@ const dayProgress = computed(() => {
 
         <div class="brand-line">
           <span class="deco deco-l"></span>
-          <span class="brand-t"><span class="brand-province">河北省</span>石家庄市气象监测与预警大屏</span>
+          <span class="brand-t">石家庄市气象监测与预警大屏</span>
           <span class="deco deco-r"></span>
         </div>
-        <div class="brand-s">HEBEI · SHIJIAZHUANG METEOROLOGICAL MONITORING DASHBOARD</div>
+        <div class="brand-s">SHIJIAZHUANG METEOROLOGICAL MONITORING DASHBOARD</div>
 
         <ScenicDecor side="right" />
       </div>

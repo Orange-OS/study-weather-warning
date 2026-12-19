@@ -1,5 +1,6 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import maplibregl from 'maplibre-gl'
 import {
   Grid,
@@ -12,7 +13,8 @@ import {
   Brush,
   Odometer,
   Histogram,
-  PieChart
+  PieChart,
+  Camera
 } from '@element-plus/icons-vue'
 import WeatherIcon from './WeatherIcon.vue'
 import DistrictForecastDialog from './DistrictForecastDialog.vue'
@@ -59,8 +61,9 @@ const emit = defineEmits([
 ])
 
 /** 矢量瓦片根地址：由 nginx 反代到 martin，形如 http://host/tiles/ */
-const TILE_BASE = new URL('tiles/', window.location.href).href
+const TILE_BASE = new URL('tiles/', `${window.location.origin}${import.meta.env.BASE_URL}`).href
 const DISTRICT_SOURCE = 'county_boundary'
+const router = useRouter()
 
 /**
  * 底图样式（Esri，全部免 key，URL 顺序 {z}/{y}/{x}）。
@@ -114,7 +117,7 @@ const layerOpen = ref(false)
 const elementOpen = ref(false)
 
 function openCesium() {
-  window.open(new URL('cesium/', window.location.href).href, '_blank', 'noopener')
+  window.open(router.resolve({ name: 'weather-3d' }).href, '_blank', 'noopener')
 }
 
 // 同时只允许一个弹层展开
@@ -235,6 +238,326 @@ function clearCursorCoord() {
   if (coordLatEl.value) coordLatEl.value.textContent = '--'
 }
 
+function roundedPath(ctx, x, y, w, h, r) {
+  const rr = Math.min(r, w / 2, h / 2)
+  ctx.beginPath()
+  ctx.moveTo(x + rr, y)
+  ctx.lineTo(x + w - rr, y)
+  ctx.quadraticCurveTo(x + w, y, x + w, y + rr)
+  ctx.lineTo(x + w, y + h - rr)
+  ctx.quadraticCurveTo(x + w, y + h, x + w - rr, y + h)
+  ctx.lineTo(x + rr, y + h)
+  ctx.quadraticCurveTo(x, y + h, x, y + h - rr)
+  ctx.lineTo(x, y + rr)
+  ctx.quadraticCurveTo(x, y, x + rr, y)
+  ctx.closePath()
+}
+
+function drawCaptureMarkers(ctx, m, out, containerRect) {
+  const ratio = out.width / Math.max(1, containerRect.width)
+  const font = (size, weight = 600) =>
+    `${weight} ${size * ratio}px MiSans, "PingFang SC", "Microsoft YaHei", sans-serif`
+  m.getContainer()
+    .querySelectorAll('.maplibregl-marker')
+    .forEach((el) => {
+      const style = getComputedStyle(el)
+      if (style.display === 'none' || style.visibility === 'hidden') return
+      const rect = el.getBoundingClientRect()
+      const cx = (rect.left + rect.width / 2 - containerRect.left) * ratio
+      const cy = (rect.top + rect.height / 2 - containerRect.top) * ratio
+      if (cx < -80 || cy < -80 || cx > out.width + 80 || cy > out.height + 80) return
+
+      if (el.classList.contains('district-name-label')) {
+        ctx.save()
+        ctx.font = font(12)
+        ctx.textAlign = 'center'
+        ctx.textBaseline = 'middle'
+        ctx.shadowColor = 'rgba(0,0,0,.9)'
+        ctx.shadowBlur = 3 * ratio
+        ctx.fillStyle = '#eafcff'
+        ctx.fillText(el.textContent.trim(), cx, cy)
+        ctx.restore()
+        return
+      }
+
+      if (el.classList.contains('grid-point-label')) {
+        const text = el.textContent.trim()
+        ctx.save()
+        ctx.font = font(10)
+        ctx.textAlign = 'center'
+        ctx.textBaseline = 'middle'
+        const w = ctx.measureText(text).width + 6 * ratio
+        const h = 14 * ratio
+        roundedPath(ctx, cx - w / 2, cy - h / 2, w, h, 3 * ratio)
+        ctx.fillStyle = 'rgba(4,13,22,.62)'
+        ctx.fill()
+        ctx.strokeStyle = 'rgba(94,234,212,.28)'
+        ctx.lineWidth = Math.max(1, ratio)
+        ctx.stroke()
+        ctx.fillStyle = '#f2fbff'
+        ctx.fillText(text, cx, cy)
+        ctx.restore()
+        return
+      }
+
+      if (el.classList.contains('mk')) {
+        ctx.save()
+        ctx.beginPath()
+        ctx.arc(cx, cy, 4 * ratio, 0, Math.PI * 2)
+        ctx.fillStyle = style.getPropertyValue('--c') || '#5eead4'
+        ctx.fill()
+        ctx.strokeStyle = 'rgba(255,255,255,.85)'
+        ctx.lineWidth = ratio
+        ctx.stroke()
+        const tag = el.querySelector('.tag')
+        const text = tag?.textContent?.trim()
+        if (text) {
+          const tagRect = tag.getBoundingClientRect()
+          const tx = (tagRect.left + tagRect.width / 2 - containerRect.left) * ratio
+          const ty = (tagRect.top + tagRect.height / 2 - containerRect.top) * ratio
+          ctx.font = font(11)
+          ctx.textAlign = 'center'
+          ctx.textBaseline = 'middle'
+          const tw = ctx.measureText(text).width + 8 * ratio
+          const th = 16 * ratio
+          roundedPath(ctx, tx - tw / 2, ty - th / 2, tw, th, 4 * ratio)
+          ctx.fillStyle = 'rgba(6,17,27,.82)'
+          ctx.fill()
+          ctx.fillStyle = '#e6f8ff'
+          ctx.fillText(text, tx, ty)
+        }
+        ctx.restore()
+      }
+    })
+}
+
+function drawCaptureHeader(ctx, out, px) {
+  const header = document.querySelector('header')
+  const headerHeight = header?.offsetHeight || 78
+  const bandH = Math.round(headerHeight * px)
+  const bg = ctx.createLinearGradient(0, 0, 0, bandH)
+  bg.addColorStop(0, 'rgba(4,12,20,.95)')
+  bg.addColorStop(0.72, 'rgba(5,16,25,.78)')
+  bg.addColorStop(1, 'rgba(5,16,25,.12)')
+  ctx.fillStyle = bg
+  ctx.fillRect(0, 0, out.width, bandH)
+
+  const line = ctx.createLinearGradient(0, 0, out.width, 0)
+  line.addColorStop(0, 'rgba(94,234,212,0)')
+  line.addColorStop(0.22, 'rgba(94,234,212,.55)')
+  line.addColorStop(0.5, 'rgba(94,234,212,.3)')
+  line.addColorStop(0.78, 'rgba(94,234,212,.55)')
+  line.addColorStop(1, 'rgba(94,234,212,0)')
+  ctx.fillStyle = line
+  ctx.fillRect(0, bandH - Math.max(1, px * 0.8), out.width, Math.max(1, px * 0.8))
+
+  const title = '石家庄市气象监测与预警大屏'
+  const titleFont = `700 ${26 * px}px MiSans, "PingFang SC", "Microsoft YaHei", sans-serif`
+  ctx.textBaseline = 'middle'
+  ctx.textAlign = 'left'
+  ctx.font = titleFont
+  const titleW = ctx.measureText(title).width
+  const startX = (out.width - titleW) / 2
+  const titleY = bandH * 0.43
+
+  const gradient = ctx.createLinearGradient(0, titleY - 14 * px, 0, titleY + 14 * px)
+  gradient.addColorStop(0, '#ffffff')
+  gradient.addColorStop(0.55, '#a9e6ff')
+  gradient.addColorStop(1, '#5eead4')
+  ctx.fillStyle = gradient
+  ctx.font = titleFont
+  ctx.shadowColor = 'rgba(45,212,191,.35)'
+  ctx.shadowBlur = 18 * px
+  ctx.fillText(title, startX, titleY)
+  ctx.shadowBlur = 0
+
+  ctx.strokeStyle = 'rgba(94,234,212,.65)'
+  ctx.lineWidth = Math.max(1, px)
+  const leftLineEnd = startX - 18 * px
+  const rightLineStart = startX + titleW + 18 * px
+  ctx.beginPath()
+  ctx.moveTo(leftLineEnd - 40 * px, titleY)
+  ctx.lineTo(leftLineEnd, titleY)
+  ctx.moveTo(rightLineStart, titleY)
+  ctx.lineTo(rightLineStart + 40 * px, titleY)
+  ctx.stroke()
+  ctx.fillStyle = '#a9f3ff'
+  ;[leftLineEnd, rightLineStart].forEach((x) => {
+    ctx.beginPath()
+    ctx.moveTo(x, titleY - 3 * px)
+    ctx.lineTo(x + 3 * px, titleY)
+    ctx.lineTo(x, titleY + 3 * px)
+    ctx.lineTo(x - 3 * px, titleY)
+    ctx.closePath()
+    ctx.fill()
+  })
+
+  const subtitle = 'SHIJIAZHUANG METEOROLOGICAL MONITORING DASHBOARD'
+  ctx.font = `600 ${9 * px}px MiSans, "PingFang SC", "Microsoft YaHei", sans-serif`
+  ctx.textAlign = 'center'
+  ctx.fillStyle = '#6f9db2'
+  if ('letterSpacing' in ctx) ctx.letterSpacing = `${3 * px}px`
+  ctx.fillText(subtitle, out.width / 2, bandH * 0.75)
+  if ('letterSpacing' in ctx) ctx.letterSpacing = '0px'
+  ctx.textAlign = 'left'
+}
+
+function drawCaptureLegend(ctx, out, px) {
+  const forecastLegend =
+    props.mode === 'forecast' && gridDataActive.value && gridField.value && gridLegend.value
+  let title
+  let scale
+  let ticks
+  let format
+  let footer = ''
+  let footerDot = ''
+  if (forecastLegend) {
+    const palette = gridPalette(gridField.value.param)
+    if (!palette) return
+    title = gridLegendTitle.value
+    scale = palette.scale
+    ticks = gridLegend.value.ticks
+    format = gridTick
+    footer = `起报 ${bjHourLabel(gridField.value.initTime)} · 有效 ${bjHourLabel(gridField.value.validTime)} · ${gridField.value.validCount} 点`
+  } else {
+    title = `${props.activeElement.label}色阶 · ${legendModel.value.valid} 站 · ${props.activeElement.unit}`
+    scale = props.colorScale
+    ticks = legendModel.value.ticks
+    format = (value) => formatElementTick(value, props.activeElement)
+    if (legendModel.value.missing) {
+      footer = `无数据 ${legendModel.value.missing} 站`
+      footerDot = props.colorScale.noDataColor || '#5b7a92'
+    }
+  }
+
+  const width = 226 * px
+  const height = (footer ? 82 : 62) * px
+  const x = 24 * px
+  const y = out.height - height - 22 * px
+  const padX = 12 * px
+  ctx.save()
+  roundedPath(ctx, x, y, width, height, 8 * px)
+  ctx.fillStyle = 'rgba(7,20,32,.92)'
+  ctx.fill()
+  ctx.strokeStyle = 'rgba(94,234,212,.28)'
+  ctx.lineWidth = Math.max(1, px)
+  ctx.stroke()
+
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'middle'
+  ctx.font = `600 ${11 * px}px MiSans, "PingFang SC", "Microsoft YaHei", sans-serif`
+  ctx.fillStyle = '#86a3b5'
+  if ('letterSpacing' in ctx) ctx.letterSpacing = `${0.6 * px}px`
+  ctx.fillText(title, x + padX, y + 18 * px, width - padX * 2)
+  if ('letterSpacing' in ctx) ctx.letterSpacing = '0px'
+
+  const barX = x + padX
+  const barY = y + 29 * px
+  const barW = width - padX * 2
+  const barH = 9 * px
+  const stops = scale.stops || []
+  if (stops.length) {
+    ctx.save()
+    roundedPath(ctx, barX, barY, barW, barH, barH / 2)
+    ctx.clip()
+    const min = Number(stops[0].value)
+    const max = Number(stops[stops.length - 1].value)
+    const span = max - min || 1
+    if (scale.interpolation === 'step') {
+      stops.forEach((stop, index) => {
+        const start = Math.max(0, Math.min(1, (Number(stop.value) - min) / span))
+        const end =
+          index < stops.length - 1
+            ? Math.max(start, Math.min(1, (Number(stops[index + 1].value) - min) / span))
+            : 1
+        ctx.fillStyle = stop.color
+        ctx.fillRect(barX + start * barW, barY, Math.max(0, end - start) * barW, barH)
+      })
+    } else {
+      const grad = ctx.createLinearGradient(barX, 0, barX + barW, 0)
+      stops.forEach((stop) => {
+        grad.addColorStop(Math.max(0, Math.min(1, (Number(stop.value) - min) / span)), stop.color)
+      })
+      ctx.fillStyle = grad
+      ctx.fillRect(barX, barY, barW, barH)
+    }
+    ctx.restore()
+  }
+
+  ctx.font = `500 ${9.5 * px}px MiSans, "PingFang SC", "Microsoft YaHei", sans-serif`
+  ctx.fillStyle = '#5f8198'
+  ticks.forEach((tick) => {
+    const tx = barX + (Math.max(0, Math.min(100, tick.percent)) / 100) * barW
+    if (tick.percent <= 2) ctx.textAlign = 'left'
+    else if (tick.percent >= 98) ctx.textAlign = 'right'
+    else ctx.textAlign = 'center'
+    ctx.fillText(format(tick.value), tx, y + 50 * px)
+  })
+
+  if (footer) {
+    let textX = x + padX
+    if (footerDot) {
+      ctx.beginPath()
+      ctx.arc(textX + 4.5 * px, y + 70 * px, 4.5 * px, 0, Math.PI * 2)
+      ctx.fillStyle = footerDot
+      ctx.fill()
+      textX += 16 * px
+    }
+    ctx.textAlign = 'left'
+    ctx.font = `500 ${10.5 * px}px MiSans, "PingFang SC", "Microsoft YaHei", sans-serif`
+    ctx.fillStyle = '#86a3b5'
+    ctx.fillText(footer, textX, y + 70 * px, width - (textX - x) - padX)
+  }
+  ctx.restore()
+}
+
+async function captureMapScreenshot() {
+  const m = map.value
+  if (!m) return
+  try {
+    if (document.fonts?.ready) await document.fonts.ready
+    await new Promise((resolve) => {
+      let settled = false
+      const finish = () => {
+        if (settled) return
+        settled = true
+        m.off('idle', finish)
+        resolve()
+      }
+      m.once('idle', finish)
+      m.triggerRepaint()
+      setTimeout(finish, 800)
+    })
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    const mapCanvas = m.getCanvas()
+    const out = document.createElement('canvas')
+    out.width = mapCanvas.width
+    out.height = mapCanvas.height
+    const ctx = out.getContext('2d')
+    ctx.drawImage(mapCanvas, 0, 0, out.width, out.height)
+    const containerRect = m.getContainer().getBoundingClientRect()
+    drawCaptureMarkers(ctx, m, out, containerRect)
+    const px = out.width / Math.max(1, m.getContainer().clientWidth)
+    drawCaptureHeader(ctx, out, px)
+    drawCaptureLegend(ctx, out, px)
+    const blob = await new Promise((resolve) => out.toBlob(resolve, 'image/png'))
+    if (!blob) throw new Error('截图生成失败')
+    const d = new Date()
+    const pad2 = (n) => String(n).padStart(2, '0')
+    const stamp = `${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}-${pad2(d.getHours())}${pad2(d.getMinutes())}${pad2(d.getSeconds())}`
+    const link = document.createElement('a')
+    const url = URL.createObjectURL(blob)
+    link.href = url
+    link.download = `石家庄气象监测预警_${stamp}.png`
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    setTimeout(() => URL.revokeObjectURL(url), 2000)
+  } catch (err) {
+    console.error('[screenshot] 截图失败：', err?.message || err)
+  }
+}
+
 const selected = ref(props.stations.find((s) => s.code === '130125') || props.stations[0])
 
 /** 双击区县弹出的 7 天预报 */
@@ -244,7 +567,7 @@ const forecastTarget = ref(null)
 /**
  * 地图全屏（默认态）：地图铺满整个大屏并沉到最底层，
  * 头部、左列、右列、时间轴的位置尺寸全部不变，照旧浮在地图之上。
- * 只影响地图的定位，不改动任何面板布局；由 App.vue 的 .screen.map-full 承接。
+ * 只影响地图的定位，不改动任何面板布局；由 DashboardView.vue 的 .screen.map-full 承接。
  */
 const mapMax = ref(true)
 
@@ -1160,7 +1483,8 @@ onMounted(() => {
     },
     center: INITIAL_CENTER,
     zoom: INITIAL_ZOOM,
-    attributionControl: false
+    attributionControl: false,
+    preserveDrawingBuffer: true
   })
 
   // 比例尺：用 MapLibre 原生控件（随缩放自动换 m/km 并显示数值），
@@ -1302,8 +1626,9 @@ onBeforeUnmount(() => {
 
       <div class="rail-sep"></div>
       <el-button
-        class="map-tool has-lbl"
+        class="map-tool has-lbl mode-tool"
         :class="{ 'is-on': mode === 'observed' }"
+        :aria-pressed="mode === 'observed'"
         title="地图按当前档位的实况气温着色"
         @click="switchMode('observed')"
       >
@@ -1319,8 +1644,9 @@ onBeforeUnmount(() => {
       >
         <template #reference>
           <el-button
-            class="map-tool has-lbl"
+            class="map-tool has-lbl mode-tool"
             :class="{ 'is-on': mode === 'forecast' }"
+            :aria-pressed="mode === 'forecast'"
             title="地图按选中预报日的最高温着色（预报数据未就绪时沿用实况）"
             @click="switchMode('forecast')"
           >
@@ -1410,6 +1736,16 @@ onBeforeUnmount(() => {
       <span class="k">纬度</span>
       <b ref="coordLatEl" class="num">--</b>
     </div>
+
+    <button
+      class="map-shot"
+      type="button"
+      title="截取当前标题、地图和色卡"
+      @click="captureMapScreenshot"
+    >
+      <el-icon><Camera /></el-icon>
+      <span>截图</span>
+    </button>
 
     <div class="map-card">
       <div class="cap">{{ mode === 'forecast' ? `FORECAST · ${forecastDay || '--'}` : 'SELECTED STATION' }}</div>

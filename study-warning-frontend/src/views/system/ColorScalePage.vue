@@ -1,11 +1,18 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
-import ColorScaleEditor from '../components/ColorScaleEditor.vue'
-import { ELEMENTS, defaultScaleFor } from '../config/elements'
-import { loadColorScales, saveColorScale } from '../api/weather'
-import { cloneScale, normalizeScale, validateScale } from '../utils/colorScale'
+import { useRoute, useRouter } from 'vue-router'
+import '../../styles/admin.css'
+import ColorScaleEditor from '../../components/ColorScaleEditor.vue'
+import { ELEMENTS, defaultScaleFor } from '../../config/elements'
+import { loadColorScales, saveColorScale } from '../../api/weather'
+import { cloneScale, normalizeScale, validateScale } from '../../utils/colorScale'
 
-const initialKey = new URLSearchParams(window.location.search).get('element')
+const route = useRoute()
+const router = useRouter()
+const queryElement = Array.isArray(route.query.element)
+  ? route.query.element[0]
+  : route.query.element
+const initialKey = queryElement
 const currentKey = ref(
   ELEMENTS.some((e) => e.key === initialKey) ? initialKey : 'temperature'
 )
@@ -72,6 +79,7 @@ async function init() {
 function selectElement(key) {
   if (currentKey.value === key) return
   currentKey.value = key
+  router.replace({ name: 'system-color-scales', query: { ...route.query, element: key } })
   error.value = ''
   message.value = ''
 }
@@ -120,17 +128,19 @@ async function save() {
   }
 }
 
-watch(currentKey, (key) => {
-  const url = new URL(window.location.href)
-  url.searchParams.set('element', key)
-  window.history.replaceState(null, '', url)
+watch(() => route.query.element, (value) => {
+  const key = Array.isArray(value) ? value[0] : value
+  if (key === currentKey.value || !ELEMENTS.some((el) => el.key === key)) return
+  currentKey.value = key
+  error.value = ''
+  message.value = ''
 })
 
 onMounted(init)
 </script>
 
 <template>
-  <div class="admin-page">
+  <div class="color-scale-page">
     <div class="admin-top">
       <div class="admin-title-wrap">
         <div class="admin-title">色卡管理</div>
@@ -138,7 +148,6 @@ onMounted(init)
       </div>
       <div class="admin-top-actions">
         <el-button size="small" @click="init">重新加载</el-button>
-        <a class="admin-link-btn" href="/" target="_blank" rel="noopener">打开监控大屏 ↗</a>
       </div>
     </div>
 

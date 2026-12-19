@@ -165,7 +165,14 @@ async function save() {
     <template #footer>
       <div class="cs-foot">
         <el-button size="small" @click="restoreDefault">恢复默认</el-button>
-        <a class="cs-admin-link" href="/admin/" target="_blank" rel="noopener">打开独立管理页 ↗</a>
+        <RouterLink
+          class="cs-admin-link"
+          :to="{ name: 'system-color-scales', query: { element: currentKey } }"
+          target="_blank"
+          rel="noopener"
+        >
+          打开色卡管理页 ↗
+        </RouterLink>
         <span class="cs-dirty" :class="{ on: dirty }">{{ dirty ? '有未保存修改' : '已保存' }}</span>
         <span class="cs-spacer"></span>
         <el-button size="small" @click="visible = false">取消</el-button>

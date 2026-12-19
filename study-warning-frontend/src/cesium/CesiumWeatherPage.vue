@@ -1,5 +1,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import 'cesium/Build/Cesium/Widgets/widgets.css'
+import './cesium.css'
 import { loadSnapshot } from '../api/weather'
 import { META, STATIONS } from '../data/mock'
 import { formatElementValue } from '../config/elements'
@@ -199,7 +201,7 @@ onBeforeUnmount(() => {
         <span class="time-pill">观测时间 {{ observedAt || '--' }}</span>
         <span v-if="dataLoading" class="data-loading" title="正在更新数据"></span>
         <button type="button" class="text-button" @click="resetView">回到全市</button>
-        <a class="text-button" href="../">返回大屏</a>
+        <RouterLink class="text-button" :to="{ name: 'dashboard' }">返回大屏</RouterLink>
       </div>
     </header>
 

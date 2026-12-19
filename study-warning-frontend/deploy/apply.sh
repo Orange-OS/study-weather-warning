@@ -39,8 +39,11 @@ docker exec study-warning-web nginx -t
 docker exec study-warning-web nginx -s reload
 
 echo '==> verify container serves the same bundle'
-HOST_JS=$(basename "$(ls html/assets/main-*.js | head -1)")
-BOX_JS=$(docker exec study-warning-web sh -c 'basename $(ls /usr/share/nginx/html/assets/main-*.js | head -1)' | tr -d '\r')
+HOST_JS=""
+for f in html/assets/main-*.js html/assets/index-*.js; do
+  if [ -f "$f" ]; then HOST_JS=$(basename "$f"); break; fi
+done
+BOX_JS=$(docker exec study-warning-web sh -c 'for f in /usr/share/nginx/html/assets/main-*.js /usr/share/nginx/html/assets/index-*.js; do if [ -f "$f" ]; then basename "$f"; break; fi; done' | tr -d '\r')
 echo "host: $HOST_JS"
 echo "box : $BOX_JS"
 
@@ -48,7 +51,7 @@ if [ "$HOST_JS" != "$BOX_JS" ]; then
   echo '--- container mounted an old inode, recreating container ---'
   docker compose up -d --force-recreate 2>&1 | tail -3
   sleep 3
-  BOX_JS=$(docker exec study-warning-web sh -c 'basename $(ls /usr/share/nginx/html/assets/main-*.js | head -1)' | tr -d '\r')
+  BOX_JS=$(docker exec study-warning-web sh -c 'for f in /usr/share/nginx/html/assets/main-*.js /usr/share/nginx/html/assets/index-*.js; do if [ -f "$f" ]; then basename "$f"; break; fi; done' | tr -d '\r')
   echo "box after recreate: $BOX_JS"
   if [ "$HOST_JS" != "$BOX_JS" ]; then
     echo 'ERROR: container still serving old bundle'
@@ -64,7 +67,9 @@ echo '==> verify http'
 docker ps --filter name=study-warning-web --format '{{.Names}} | {{.Status}} | {{.Ports}}'
 curl -s -o /dev/null -w 'GET /            %{http_code}  %{size_download} B\n' "http://127.0.0.1:$PORT/"
 curl -s -o /dev/null -w 'GET /assets/js   %{http_code}  %{size_download} B\n' "http://127.0.0.1:$PORT/assets/$HOST_JS"
-curl -s -o /dev/null -w 'GET /cesium/     %{http_code}  %{size_download} B\n' "http://127.0.0.1:$PORT/cesium/"
+curl -s -o /dev/null -w 'GET /portal     %{http_code}  %{size_download} B\n' "http://127.0.0.1:$PORT/portal"
+curl -s -o /dev/null -w 'GET /system/color-scales %{http_code}  %{size_download} B\n' "http://127.0.0.1:$PORT/system/color-scales"
+curl -s -o /dev/null -w 'GET /weather-3d  %{http_code}  %{size_download} B\n' "http://127.0.0.1:$PORT/weather-3d"
 curl -s -o /dev/null -w 'GET /cesium-worker %{http_code}  %{size_download} B\n' "http://127.0.0.1:$PORT/cesium-assets/Workers/createBoxGeometry.js"
 # head 读够就关管道，curl 会拿到 SIGPIPE 并以 23(Write error) 退出；
 # 配合 set -o pipefail 会让整个脚本以 23 结束，被 release.ps1 误判成部署失败。
