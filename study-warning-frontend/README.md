@@ -2,6 +2,8 @@
 
 石家庄市气象监测与预警大屏，**Vue 3 + Vite + MapLibre GL JS**，固定 1920×1080 等比缩放适配任意屏幕。
 
+当前入口为 `/login` 登录页与 `/portal` 业务门户，登录后从门户进入监测大屏、三维地图和系统管理；登录与门户暂不接后端接口，数据为设计稿口径的前端演示值。
+
 ![大屏预览](preview.png)
 
 ## 技术栈
@@ -9,6 +11,7 @@
 | 项 | 版本 | 用途 |
 |---|---|---|
 | Vue | 3.5 | 组合式 API（`<script setup>`），组件化拆分面板 |
+| Vue Router | 4.6 | History 路由：门户 `/portal`、大屏 `/dashboard`、系统管理 `/system/color-scales`、三维地图 `/weather-3d` |
 | Vite | 6 | 开发服务器 / 构建，`/api` 代理到后端 |
 | MapLibre GL JS | 4.7 | 中间地图、热力层、点位标注 |
 | CesiumJS | 1.148 | 独立三维气象页的卫星地球、区县面与站点图层 |
@@ -36,12 +39,22 @@ study-warning-frontend/
 ├── vite.config.js              代理与构建配置
 ├── package.json
 ├── src/
-│   ├── main.js                 挂载点
-│   ├── App.vue                 大屏骨架 + 等比缩放 + 60s 轮询
+│   ├── main.js                 挂载点、路由安装、Cesium 资源根路径
+│   ├── App.vue                 RouterView 出口
+│   ├── router/index.js         登录页、门户、大屏、色卡与三维地图路由
+│   ├── views/LoginView.vue     登录页（前端校验、验证码、记住账号）
+│   ├── views/PortalPage.vue    业务门户（模块卡片 + 系统概况）
+│   ├── views/system/SystemLayout.vue   系统管理壳层（左侧菜单树 + 右侧页面）
+│   ├── views/system/ColorScalePage.vue 色卡管理页
+│   ├── config/systemMenu.js    系统管理两级菜单树配置
+│   ├── composables/useConsoleStage.js  1920×1080 等比舞台
+│   ├── views/DashboardView.vue 大屏骨架 + 60s 轮询
+│   ├── cesium/                 Cesium 三维地图页与场景代码
 │   ├── api/weather.js          后端接口封装（失败回退快照）
 │   ├── data/mock.js            快照数据（点位/逐档统计/7 日预报/市域轮廓）
 │   ├── utils/format.js         温度色阶、正负号、均值
 │   ├── styles/main.css         全局样式（设计系统、面板、地图叠加层）
+│   ├── styles/system.css       系统管理壳层与菜单树样式
 │   └── components/
 │       ├── HeaderBar.vue       标题 / 指标胶囊 / 实时时钟
 │       ├── KpiPanel.vue        全市实况四指标（由点位数据计算）
@@ -52,7 +65,8 @@ study-warning-frontend/
 │       ├── ForecastPanel.vue   七日预报（温度柱 + 天气图标）
 │       ├── RankPanel.vue       偏高 / 偏低 TOP5
 │       ├── PipelinePanel.vue   数据链路状态
-│       └── WeatherIcon.vue     天气图标（内联 SVG，无图标字体依赖）
+│       ├── WeatherIcon.vue     天气图标（内联 SVG，无图标字体依赖）
+│       └── console/ConsoleIcon.vue  登录页 / 门户线性图标
 ├── preview.png                 设计稿 1920×1080
 ├── preview@2x.png              高清 3840×2160
 ├── preview-grid.png            接入格点色斑后的实拍（1120 格点场）
@@ -76,21 +90,48 @@ $env:VITE_API_PROXY = "http://127.0.0.1:8081"
 npm run dev
 ```
 
-头部右侧「返回后台」按钮：优先跳回来源页（`document.referrer`），没有来源时走浏览器历史返回，
-再退回后台地址；后台地址默认 `/admin/`，可用 `VITE_ADMIN_URL` 覆盖：
+### 登录页与业务门户
 
-```powershell
-$env:VITE_ADMIN_URL = "http://192.168.1.8/admin/"
-npm run build
-```
+- `/login` 为系统入口：账号 / 密码 / 验证码前端校验（默认验证码 `7K2D`，点击可刷新），支持密码显隐与「记住登录状态」；
+  校验通过后将演示用户写入 `sessionStorage`（勾选记住时同时写入 `localStorage`），并跳转 `/portal`
+- `/portal` 是系统导航页：点击「进入大屏」跳转 `/dashboard`，「三维地图」跳转 `/weather-3d`，
+  「系统管理」跳转 `/system`；工作台、站点管理等其余模块入口暂以提示告知「页面将在后续阶段接入」
+- 两页共用 1920×1080 基准舞台等比缩放：舞台宽高按视口反算并始终保持至少 1920×1080，
+  再随浏览器窗口向外延展背景，16:9 以外的比例也不会出现左右或上下黑边；背景与装饰切图位于
+  `src/assets/images/`：`login-bg.webp` 用于登录页，`portal-top-scene.png` 与 `portal-bridge-bottom.png`
+  为门户顶、底装饰；大屏中心三张缩略图 `screen-monitor-thumb.svg`、`screen-warning-thumb.svg`、
+  `screen-service-thumb.svg` 均由 SVG 代码绘制，不是从设计图裁出的位图切片
+- 本阶段不请求后端接口，所有统计数字以设计稿口径为准，后续接入真实数据时替换页面中的静态值
+
+头部右侧「返回后台」按钮固定通过 Vue Router 进入 `/portal` 系统导航页，不再使用来源页或浏览器历史回退。
+
+### 系统管理
+
+- `/system` 为系统管理壳层：顶部为系统管理标题栏，左侧为菜单树，右侧为当前菜单页面
+- 左侧菜单采用两级结构：一级“系统配置”负责展开/收起，二级“色卡管理”进入 `/system/color-scales`
+- 色卡管理保留按要素编辑、实时预览、校验与保存；旧地址 `/color-scales`、`/admin`、`/admin/index.html`
+  重定向到 `/system/color-scales` 并保留 `element` 查询参数
 
 ### Cesium 三维地图页
 
-- 入口为 `/cesium/`，是独立的多页面构建产物，不把 Cesium 打进原大屏首屏
+- 路由为 `/weather-3d`，由 Vue Router 懒加载，不把 Cesium 打进原大屏首屏
 - 展示当前实况的气温区县填色、22 个监测点位和温度标签，点击可查看站点详情
 - 不依赖 Cesium Ion token；卫星影像不可用时仍显示区县和站点图层，接口不可用时显示内置快照
 - `vite-plugin-static-copy` 把 Cesium 的 `Workers`、`ThirdParty`、`Assets`、`Widgets` 复制到 `dist/cesium-assets/`，部署时需与页面一起发布
-- 原大屏地图右侧竖排工具的「三维」按钮会打开这个页面
+- 原大屏地图右侧竖排工具的「三维」按钮会在新标签页打开该路由
+
+### 路由
+
+| 路径 | 页面 | 加载方式 |
+|---|---|---|
+| `/login` | 登录页（系统入口） | 路由懒加载 |
+| `/portal` | 业务门户 | 路由懒加载 |
+| `/dashboard` | 气象监测预警大屏 | 首屏加载 |
+| `/system` | 系统管理壳层 | 路由懒加载 |
+| `/system/color-scales`、`/system/color-scales?element=windSpeed` | 色卡管理 | 路由懒加载 |
+| `/weather-3d` | 三维气象地图 | 路由懒加载 |
+
+路由使用 HTML5 History；直接访问上述路径时由 Nginx 回退到 `index.html`。根路径 `/` 会重定向到 `/login`，`/system` 会进入 `/system/color-scales`；旧入口 `/color-scales`、`/admin`、`/admin/index.html` 重定向到色卡管理，`/cesium` 及其 `index.html` 重定向到 `/weather-3d`。
 
 ## 数据对接
 
@@ -105,14 +146,14 @@ npm run build
 格点接口单独封装在 `src/api/grid.js`：404 / 超时都返回 `null`，地图照常显示点位，只把「格点」徽标置灰，
 不会因为上游没出数把整屏拖回快照。
 
-- 每 60 秒重新拉取一次（`App.vue`）
+- 每 60 秒重新拉取一次（`views/DashboardView.vue`）
 - 请求失败或 4 秒超时 → 自动回退 `src/data/mock.js` 快照，页头状态由 `DATA LIVE` 变为 `SNAPSHOT`
 - 跨域部署时给后端加 `@CrossOrigin`，或设置 `VITE_API_BASE` 指向完整后端地址
 
 ## 设计约定
 
 - **尺寸与适配**：舞台高度恒为 1080，左右两列各 400 固定，中间列 `minmax(560px, 1fr)` 弹性；
-  `App.vue` 按窗口高度算缩放比，再用「窗口宽 ÷ 缩放比」反算舞台宽度——于是**横向、纵向都铺满**，
+  `DashboardView.vue` 按窗口高度算缩放比，再用「窗口宽 ÷ 缩放比」反算舞台宽度——于是**横向、纵向都铺满**，
   多出来的宽度全给中间的地图列。宽度限制在 1366–3840，竖屏等极端比例自动退化为居中留边而不是被裁切。
   实测：1920×1080 / 2560×1440 / 1366×768 / 1920×1200（16:10）/ 3840×2160 下左右留边均为 0px。
 - **头部**：四个指标全部由数据驱动（监测点位 / 观测档位 / 全市均温 / 数据完整率 + 主导天气站数），
