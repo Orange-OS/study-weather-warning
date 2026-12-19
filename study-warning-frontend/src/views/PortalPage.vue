@@ -143,9 +143,8 @@ onBeforeUnmount(() => {
 <template>
   <div class="portal-page" translate="no">
     <div class="portal-stage" :style="{ transform: `translate(-50%, -50%) scale(${scaleX}, ${scaleY})` }">
-      <!-- 背景切图保持原始比例铺满全宽：顶部山塔带在标题之后、底部石桥带在状态栏之后 -->
-      <img class="portal-art portal-art-mountains" src="../assets/images/portal-mountains.png" alt="" aria-hidden="true" />
-      <img class="portal-art portal-art-bridge" src="../assets/images/portal-bridge.png" alt="" aria-hidden="true" />
+      <!-- 整页背景切图：山塔与桥一次成型，随舞台一起缩放，不单独做 transform -->
+      <img class="portal-bg" src="../assets/images/portal-bg.png" alt="" aria-hidden="true" />
 
       <div class="portal-shell">
         <header class="portal-header">
@@ -370,29 +369,14 @@ onBeforeUnmount(() => {
   height: 1080px;
   transform-origin: center;
 }
-.portal-art {
+.portal-bg {
   position: absolute;
-  left: 0;
-  width: 100%;
-  height: auto;
+  inset: 0;
+  width: 1920px;
+  height: 1080px;
+  object-fit: cover;
   z-index: 0;
   pointer-events: none;
-}
-/* 山塔带：原始 1920×430，只按宽度等比铺满，上下羽化后垫在大标题后面 */
-.portal-art-mountains {
-  top: 0;
-  opacity: .88;
-  filter: brightness(.92) saturate(.9);
-  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 9%, #000 70%, transparent 100%);
-  mask-image: linear-gradient(180deg, transparent 0%, #000 9%, #000 70%, transparent 100%);
-}
-/* 桥带：原始 1920×255，原始比例贴底，上沿羽化，压暗并降低橙色反光 */
-.portal-art-bridge {
-  bottom: 0;
-  opacity: .98;
-  filter: brightness(.86) saturate(.62);
-  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 26%);
-  mask-image: linear-gradient(180deg, transparent 0%, #000 26%);
 }
 
 .portal-shell {
@@ -665,17 +649,17 @@ onBeforeUnmount(() => {
   flex-direction: column;
   align-items: center;
 }
-/* 中央雾气：把标题与背后的山脊线压暗，保证字口清晰 */
+/* 标题区轻雾：只压暗塔尖附近一小片，保证副标题与标语压在塔身上也清晰，不改变背景主体 */
 .portal-hero::before {
   content: "";
   position: absolute;
   left: 50%;
-  top: -10px;
-  width: 1500px;
-  height: 420px;
+  top: 24px;
+  width: 1440px;
+  height: 250px;
   transform: translateX(-50%);
   pointer-events: none;
-  background: radial-gradient(58% 62% at 50% 38%, rgba(2, 8, 15, .62) 0%, rgba(2, 8, 15, .28) 52%, transparent 78%);
+  background: radial-gradient(56% 62% at 50% 52%, rgba(3, 10, 18, .5) 0%, rgba(3, 10, 18, .22) 56%, transparent 78%);
 }
 .hero-title-row,
 .hero-sub,
@@ -715,7 +699,7 @@ onBeforeUnmount(() => {
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  filter: drop-shadow(0 4px 18px rgba(60, 150, 200, .35));
+  filter: drop-shadow(0 5px 22px rgba(0, 0, 0, .55)) drop-shadow(0 0 26px rgba(60, 150, 200, .3));
   white-space: nowrap;
 }
 .hero-sub {
@@ -727,6 +711,7 @@ onBeforeUnmount(() => {
   letter-spacing: 4px;
   color: #9fd8ee;
   white-space: nowrap;
+  text-shadow: 0 1px 10px rgba(0, 0, 0, .65);
 }
 .hero-sub::before,
 .hero-sub::after {
@@ -747,6 +732,7 @@ onBeforeUnmount(() => {
   letter-spacing: 5px;
   color: #cfe6f5;
   white-space: nowrap;
+  text-shadow: 0 1px 10px rgba(0, 0, 0, .7);
 }
 .hero-tagline i {
   width: 4px;
@@ -879,7 +865,7 @@ onBeforeUnmount(() => {
   justify-content: center;
   gap: 5px;
   border: 2px dashed rgba(94, 180, 225, .42);
-  background: rgba(6, 17, 29, .58);
+  background: rgba(10, 22, 36, .72);
 }
 .screen-add::before {
   content: none;
@@ -990,7 +976,7 @@ onBeforeUnmount(() => {
   padding: 0 16px;
   border: 1px solid rgba(94, 180, 225, .24);
   border-radius: 10px;
-  background: linear-gradient(180deg, rgba(10, 27, 45, .94), rgba(7, 20, 34, .92));
+  background: rgba(10, 22, 36, .72);
   box-shadow: inset 0 1px 0 rgba(126, 196, 230, .08);
   color: inherit;
   font: inherit;
