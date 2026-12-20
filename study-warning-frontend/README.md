@@ -97,7 +97,7 @@ npm run dev
   登录页仍按等比缩放并向外延展背景
 - 门户只使用一张整页背景切图 `portal-bg.png`（1920×1080，太行山须弥塔 + 赵州桥水面），作为舞台第一层
   `position:absolute; inset:0; width:1920px; height:1080px; object-fit:cover; z-index:0` 铺满，随舞台一起缩放；
-  `login-bg.webp` 仅用于登录页
+  登录页背景也使用同一张 `portal-bg.png`
 - 标题、导航、卡片、状态栏全部由代码绘制并叠在背景之上，卡片底色 `rgba(10,22,36,.72)` 半透明；
   不拼接顶部带 / 底部带，不使用卡片切图或标题文字图片
 - 大屏卡预览沿用三张 SVG（`screen-monitor-thumb.svg`、`screen-warning-thumb.svg`、`screen-service-thumb.svg`），
