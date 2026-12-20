@@ -166,6 +166,11 @@ npm run dev
   并按新尺寸重新适配市域视野；再点恢复原布局
 - **图层控制**：地图右上角图层按钮展开面板——底图三选一（**卫星为默认** / 暗灰 / 浅灰，均为 Esri 免 key 服务），
   叠加层三个开关（市界/区县界/名称、区县边界、市界轮廓）。已取消区县气温填色，区县填色命中层保持透明，只用于悬浮、点击和双击交互。
+- **公路叠加**：右侧竖栏「公路」按钮展开高速 / 国道 / 省道 / 县道 / 乡道五个复选框，默认全部勾选、首次打开时才加载数据；
+  高速红色、国道橙色、省道蓝色、县道绿色、乡道紫色，叠在底图之上、区县边界之下；地图上沿线路多处显示编号标签并自动避让，
+  未勾选的类别连同描边一起隐藏。
+  数据来自 OpenStreetMap（Overpass API），按 `highway` 与 `ref` 识别高速 / 国道 / 省道 / 县道 / 乡道；
+  生成后以静态 GeoJSON 随前端发布，运行时不依赖 Overpass。
 - **双击区县看预报**：双击地图上任意区县 → `el-dialog` 弹出该区县 7 天预报（要素：周几/日期、天气图标、
   最高最低温、温度柱、降水概率、日出日落）。数据按需请求 `/api/weather/daily?locationCode=…`，同区县二次打开走内存缓存。
   为免与双击抢事件，地图自带的 `doubleClickZoom` 已关闭
@@ -216,11 +221,27 @@ npm run dev
 > 正式对外发布建议核实数据许可；对边界精度要求高时改用天地图（需 key）或国家基础地理信息中心
 > 1:100 万行政区划数据（需申请）。
 
+## 公路数据
+
+地图右侧「公路」图层使用 [OpenStreetMap](https://www.openstreetmap.org/copyright) 的公路数据（ODbL 1.0），
+由 `node scripts/prepare-roads.mjs` 通过 Overpass API 拉取石家庄市域内：
+
+- 高速：`highway=motorway` 主线（不取匝道）
+- 国道 / 省道 / 县道 / 乡道：`ref` 为 `G101–G399`、`S101–S399`、`X`、`Y` 的干线道路
+
+上述道路经 Douglas-Peucker 抽稀后写入 `public/data/shijiazhuang-roads.geojson`（约 670 KB）。
+
+- 每条线仅保留 `kind / ref / label / name / highway` 属性，`kind` 为 `expressway`、`national`、`provincial`、`county` 或 `township`
+- 同时带多个等级编号的路段会按类别拆开，便于分别勾选
+- 数据文件随前端构建发布，浏览器不直接请求 Overpass；需要更新路网时重新执行脚本并发布
+- 脚本会按顺序尝试 Overpass 公共实例；也可用 `OVERPASS_DATA=<已保存的 JSON>` 离线生成
+
 ## 运维脚本
 
 ```bash
 node scripts/prepare-districts.mjs               # 拉 DataV 边界 → build/districts/*.geojson
 node scripts/export-districts-sql.mjs            # 生成 PostGIS 导入 SQL（交给 martin 出瓦片）
+node scripts/prepare-roads.mjs                   # 拉 OSM 高速 / 国省县乡道 → public/data/shijiazhuang-roads.geojson
 node scripts/state-map.mjs http://192.168.1.8/   # 读线上地图状态：class / 滤镜 / 瓦片源 / 填充 / zoom
 node scripts/check-header.mjs http://192.168.1.8/ # 检查头部布局是否溢出、指标取值
 node scripts/verify-tiles.mjs http://192.168.1.8/    # 验证前端确实走 martin 矢量瓦片
