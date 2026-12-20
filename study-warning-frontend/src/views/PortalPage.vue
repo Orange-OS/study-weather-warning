@@ -33,7 +33,7 @@ function notify(message) {
 const navItems = [
   { key: 'home', label: '首页', active: true },
   { key: 'monitor', label: '监测预警', routeName: 'dashboard' },
-  { key: 'business', label: '业务管理' },
+  { key: 'business', label: '业务管理', routeName: 'admin-workbench' },
   { key: 'data', label: '数据资源' },
   { key: 'decision', label: '决策支持' },
   { key: 'help', label: '帮助中心' }
@@ -101,12 +101,12 @@ function openScreen(item) {
 /* ── 业务管理模块 ─────────────────────────────────────────── */
 
 const modules = [
-  { key: 'workbench', name: '工作台', desc: '统一入口 · 待办事项 · 快捷应用', icon: 'grid' },
-  { key: 'stations', name: '站点管理', desc: '站点布局 · 状态监控 · 运维管理', icon: 'pin' },
-  { key: 'data', name: '数据管理', desc: '数据接入 · 质量控制 · 资源目录', icon: 'database' },
-  { key: 'warning', name: '预警发布', desc: '预警制作 · 审核发布 · 分发跟踪', icon: 'bell' },
-  { key: 'tasks', name: '任务调度', desc: '定时任务 · 流程调度 · 任务监控', icon: 'calendar' },
-  { key: 'users', name: '用户权限', desc: '账号管理 · 角色授权 · 安全审计', icon: 'users' },
+  { key: 'workbench', name: '工作台', desc: '统一入口 · 待办事项 · 快捷应用', icon: 'grid', routeName: 'admin-workbench' },
+  { key: 'stations', name: '站点管理', desc: '站点布局 · 状态监控 · 运维管理', icon: 'pin', routeName: 'admin-stations' },
+  { key: 'data', name: '数据管理', desc: '数据接入 · 质量控制 · 资源目录', icon: 'database', routeName: 'admin-data' },
+  { key: 'warning', name: '预警发布', desc: '预警制作 · 审核发布 · 分发跟踪', icon: 'bell', routeName: 'admin-warnings' },
+  { key: 'tasks', name: '任务调度', desc: '定时任务 · 流程调度 · 任务监控', icon: 'calendar', routeName: 'admin-tasks' },
+  { key: 'users', name: '用户权限', desc: '账号管理 · 角色授权 · 安全审计', icon: 'users', routeName: 'admin-users' },
   {
     key: 'settings',
     name: '系统设置',

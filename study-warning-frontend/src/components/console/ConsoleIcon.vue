@@ -138,5 +138,31 @@ defineProps({
     <template v-else-if="name === 'plus'">
       <path d="M12 5v14M5 12h14" />
     </template>
+    <template v-else-if="name === 'workbench'">
+      <rect x="3.2" y="3.2" width="17.6" height="17.6" rx="3.6" />
+      <rect x="7" y="7" width="4.6" height="4.6" rx="1" />
+      <path d="M14.6 7.8h2.4M14.6 10.2h2.4M14.6 12.6h2.4M7.4 14.8h9.4M7.4 17.2h5.6" />
+    </template>
+    <template v-else-if="name === 'search'">
+      <circle cx="10.8" cy="10.8" r="7" />
+      <path d="m20.2 20.2-4-4" />
+    </template>
+    <template v-else-if="name === 'chevron-down'">
+      <path d="m6 9 6 6 6-6" />
+    </template>
+    <template v-else-if="name === 'monitor'">
+      <rect x="2.8" y="4" width="18.4" height="12.6" rx="2.2" />
+      <path d="M8.6 20.4h6.8M12 16.6v3.8" />
+    </template>
+    <template v-else-if="name === 'file-text'">
+      <path d="M14 2.8H7a2 2 0 0 0-2 2v14.4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z" />
+      <path d="M14 2.8V8h5" />
+      <path d="M9 12.6h6M9 16.2h6" />
+    </template>
+    <template v-else-if="name === 'megaphone'">
+      <path d="M3.4 10.2v3.6a1 1 0 0 0 1 1h2.1l7.7 4.4V4.8L6.5 9.2H4.4a1 1 0 0 0-1 1Z" />
+      <path d="M17.4 8.4a5.2 5.2 0 0 1 0 7.2" />
+      <path d="M7.6 14.8v3a1.7 1.7 0 0 0 3.2.7" />
+    </template>
   </svg>
 </template>
