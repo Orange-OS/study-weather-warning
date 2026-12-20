@@ -380,6 +380,23 @@ header:after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:30px
 .map-layer-pop .el-checkbox__input.is-focus .el-checkbox__inner{border-color:rgba(153,246,228,.7)}
 .map-layer-pop .lp-solo{height:22px;margin-right:0;color:#c6e0f0}
 .map-layer-pop .lp-tip{margin-top:8px;font-size:10px;color:var(--dim);letter-spacing:.4px}
+.map-layer-pop .lp-tip+.lp-tip{margin-top:5px}
+.map-layer-pop .lp-tip.road-err{color:#fb7185}
+.map-layer-pop .lp-retry{margin-left:5px;padding:0;border:0;background:transparent;
+  color:#8ef0dd;font-size:10px;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+.map-layer-pop .lp-retry:hover{color:#f0fffb}
+.map-layer-pop .road-opt{display:inline-flex;align-items:center;gap:6px}
+.map-layer-pop .road-sw{display:inline-block;width:15px;height:3px;border-radius:2px;
+  box-shadow:0 0 7px currentColor;flex:none}
+.map-layer-pop .road-cnt{font-style:normal;font-size:10px;color:var(--dim);
+  font-variant-numeric:tabular-nums;letter-spacing:0}
+/* 地图上的国道 / 省道编号标签（DOM marker，不依赖 glyphs 字体服务） */
+.road-ref-label{display:inline-flex;align-items:center;justify-content:center;height:15px;
+  padding:0 4px;border:1px solid var(--c);border-radius:3px;background:rgba(4,13,22,.84);
+  color:var(--c);font-family:MiSans,"PingFang SC","Microsoft YaHei",sans-serif;
+  font-size:10px;font-weight:600;line-height:1;letter-spacing:.2px;white-space:nowrap;
+  pointer-events:none;box-shadow:0 1px 5px rgba(0,0,0,.55);
+  text-shadow:0 0 3px rgba(0,0,0,.85)}
 .map-layer-pop .el-radio.is-disabled .el-radio__label{color:#4d6577}
 
 /* ═══ 区县 7 天预报弹窗（el-dialog 深色定制） ═══ */

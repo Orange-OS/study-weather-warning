@@ -14,7 +14,8 @@ import {
   Odometer,
   Histogram,
   PieChart,
-  Camera
+  Camera,
+  Guide
 } from '@element-plus/icons-vue'
 import WeatherIcon from './WeatherIcon.vue'
 import DistrictForecastDialog from './DistrictForecastDialog.vue'
@@ -63,6 +64,11 @@ const emit = defineEmits([
 /** 矢量瓦片根地址：由 nginx 反代到 martin，形如 http://host/tiles/ */
 const TILE_BASE = new URL('tiles/', `${window.location.origin}${import.meta.env.BASE_URL}`).href
 const DISTRICT_SOURCE = 'county_boundary'
+const ROAD_DATA_URL = new URL(
+  'data/shijiazhuang-roads.geojson',
+  `${window.location.origin}${import.meta.env.BASE_URL}`
+).href
+const ROAD_SOURCE = 'roads_osm'
 const router = useRouter()
 
 /**
@@ -115,6 +121,7 @@ const basemapKey = ref('imagery')
 const basemapOpen = ref(false)
 const layerOpen = ref(false)
 const elementOpen = ref(false)
+const roadOpen = ref(false)
 
 function openCesium() {
   window.open(router.resolve({ name: 'weather-3d' }).href, '_blank', 'noopener')
@@ -126,6 +133,7 @@ watch(basemapOpen, (v) => {
     layerOpen.value = false
     elementOpen.value = false
     gridOpen.value = false
+    roadOpen.value = false
   }
 })
 watch(layerOpen, (v) => {
@@ -133,6 +141,7 @@ watch(layerOpen, (v) => {
     basemapOpen.value = false
     elementOpen.value = false
     gridOpen.value = false
+    roadOpen.value = false
   }
 })
 watch(elementOpen, (v) => {
@@ -140,7 +149,17 @@ watch(elementOpen, (v) => {
     basemapOpen.value = false
     layerOpen.value = false
     gridOpen.value = false
+    roadOpen.value = false
   }
+})
+watch(roadOpen, (v) => {
+  if (!v) return
+  basemapOpen.value = false
+  layerOpen.value = false
+  elementOpen.value = false
+  gridOpen.value = false
+  roadEnabled.value = true
+  ensureRoadsLoaded()
 })
 
 /** 叠加图层开关（el-checkbox-group 绑定数组）；点位开关已独立成按钮，不在这里 */
@@ -151,6 +170,65 @@ const layerOptions = [
   { key: 'city', label: '市界轮廓' },
   { key: 'named', label: '市界/区县界/名称' }
 ]
+
+/* ── 公路叠加：数据由 scripts/prepare-roads.mjs 从 OpenStreetMap 生成 ── */
+const ROAD_OPTIONS = [
+  {
+    key: 'expressway',
+    label: '高速',
+    color: '#ff5c7a',
+    priority: 0,
+    width: ['interpolate', ['linear'], ['zoom'], 7, 2.2, 10, 3.2],
+    casingWidth: ['interpolate', ['linear'], ['zoom'], 7, 3.6, 10, 5.8],
+    opacity: 0.97
+  },
+  {
+    key: 'national',
+    label: '国道',
+    color: '#ffb347',
+    priority: 1,
+    width: ['interpolate', ['linear'], ['zoom'], 7, 1.8, 10, 2.8],
+    casingWidth: ['interpolate', ['linear'], ['zoom'], 7, 3.2, 10, 5.2],
+    opacity: 0.96
+  },
+  {
+    key: 'provincial',
+    label: '省道',
+    color: '#5aa7ff',
+    priority: 2,
+    width: ['interpolate', ['linear'], ['zoom'], 7, 1.4, 10, 2.3],
+    casingWidth: ['interpolate', ['linear'], ['zoom'], 7, 2.8, 10, 4.6],
+    opacity: 0.92
+  },
+  {
+    key: 'county',
+    label: '县道',
+    color: '#a3e635',
+    priority: 3,
+    width: ['interpolate', ['linear'], ['zoom'], 7, 1, 10, 1.8],
+    casingWidth: ['interpolate', ['linear'], ['zoom'], 7, 2.2, 10, 3.6],
+    opacity: 0.9
+  },
+  {
+    key: 'township',
+    label: '乡道',
+    color: '#e879f9',
+    priority: 4,
+    width: ['interpolate', ['linear'], ['zoom'], 7, 0.8, 10, 1.4],
+    casingWidth: ['interpolate', ['linear'], ['zoom'], 7, 1.8, 10, 3],
+    opacity: 0.85
+  }
+]
+const ROAD_COLORS = Object.fromEntries(ROAD_OPTIONS.map((option) => [option.key, option.color]))
+const ROAD_BY_KEY = new Map(ROAD_OPTIONS.map((option) => [option.key, option]))
+const roadChecks = ref(ROAD_OPTIONS.map((option) => option.key))
+/** 首次点开「公路」按钮后才把数据挂到地图上 */
+const roadEnabled = ref(false)
+const roadState = ref('idle')
+const roadError = ref('')
+const roadCounts = ref(Object.fromEntries(ROAD_OPTIONS.map((option) => [option.key, 0])))
+const roadVisible = computed(() => roadEnabled.value && roadChecks.value.length > 0)
+const roadShown = computed(() => roadVisible.value && roadState.value === 'ready')
 
 /** 监测点位总开关：从「叠加图层」弹层里移出来，做成竖排栏上的独立按钮 */
 const stationsOn = ref(false)
@@ -276,6 +354,27 @@ function drawCaptureMarkers(ctx, m, out, containerRect) {
         ctx.shadowBlur = 3 * ratio
         ctx.fillStyle = '#eafcff'
         ctx.fillText(el.textContent.trim(), cx, cy)
+        ctx.restore()
+        return
+      }
+
+      if (el.classList.contains('road-ref-label')) {
+        const text = el.textContent.trim()
+        const color = style.getPropertyValue('--c').trim() || '#8ef0dd'
+        ctx.save()
+        ctx.font = font(10)
+        ctx.textAlign = 'center'
+        ctx.textBaseline = 'middle'
+        const w = ctx.measureText(text).width + 10 * ratio
+        const h = 15 * ratio
+        roundedPath(ctx, cx - w / 2, cy - h / 2, w, h, 3 * ratio)
+        ctx.fillStyle = 'rgba(4,13,22,.84)'
+        ctx.fill()
+        ctx.strokeStyle = color
+        ctx.lineWidth = Math.max(1, ratio * 0.8)
+        ctx.stroke()
+        ctx.fillStyle = color
+        ctx.fillText(text, cx, cy)
         ctx.restore()
         return
       }
@@ -660,6 +759,7 @@ function switchMode(next) {
       basemapOpen.value = false
       layerOpen.value = false
       elementOpen.value = false
+      roadOpen.value = false
       if (gridDataActive.value) {
         gridLabelsOn.value = false
         gridShadeOn.value = false
@@ -671,6 +771,7 @@ function switchMode(next) {
     return
   }
   gridOpen.value = false
+  roadOpen.value = false
   if (props.mode !== 'observed') {
     emit('update:mode', 'observed')
     if (gridDataActive.value) {
@@ -1099,6 +1200,9 @@ let hoveredCode = null
 let selectedCode = null
 let resizeObserver = null
 let resizeRaf = 0
+let roadData = null
+let roadRequest = null
+const roadLabelMarkers = []
 
 /**
  * 把市域装进可视区：用 map.project 量像素后迭代收敛，再套 ZOOM_BIAS。
@@ -1183,6 +1287,285 @@ function addDistrictLayers(m) {
     layout: { visibility: 'none' },
     paint: { 'line-color': '#9ef0ff', 'line-width': 2.2, 'line-opacity': 0.9, 'line-blur': 0.3 }
   })
+}
+
+/** 公路图层：叠在底图之上、区县边界之下；描边和线分开按类别控制，未勾选类别不会留下黑线 */
+function addRoadLayers(m) {
+  if (!m || !roadData || m.getSource(ROAD_SOURCE)) return
+  m.addSource(ROAD_SOURCE, {
+    type: 'geojson',
+    data: roadData,
+    attribution: '© OpenStreetMap contributors'
+  })
+  const beforeId = m.getLayer('districts-fill') ? 'districts-fill' : undefined
+  // 描边统一先画，避免某类描边盖住另一类已勾选的线路
+  for (const option of ROAD_OPTIONS) {
+    m.addLayer(
+      {
+        id: `roads-${option.key}-casing`,
+        type: 'line',
+        source: ROAD_SOURCE,
+        filter: ['==', ['get', 'kind'], option.key],
+        layout: { 'line-cap': 'round', 'line-join': 'round', visibility: 'none' },
+        paint: {
+          'line-color': 'rgba(2,8,16,.85)',
+          'line-width': option.casingWidth,
+          'line-opacity': 0.64
+        }
+      },
+      beforeId
+    )
+  }
+  // 等级高的线路最后画，叠在等级低的上面
+  for (const option of [...ROAD_OPTIONS].reverse()) {
+    m.addLayer(
+      {
+        id: `roads-${option.key}`,
+        type: 'line',
+        source: ROAD_SOURCE,
+        filter: ['==', ['get', 'kind'], option.key],
+        layout: { 'line-cap': 'round', 'line-join': 'round', visibility: 'none' },
+        paint: {
+          'line-color': option.color,
+          'line-width': option.width,
+          'line-opacity': option.opacity
+        }
+      },
+      beforeId
+    )
+  }
+  buildRoadLabels(m)
+}
+
+/** 按勾选状态切换公路图层显隐；图层尚未创建时静默跳过 */
+function applyRoadState() {
+  const m = map.value
+  const setVis = (id, visible) => {
+    if (m?.getLayer(id)) m.setLayoutProperty(id, 'visibility', visible ? 'visible' : 'none')
+  }
+  for (const { key: kind } of ROAD_OPTIONS) {
+    const visible = roadVisible.value && roadChecks.value.includes(kind)
+    setVis(`roads-${kind}-casing`, visible)
+    setVis(`roads-${kind}`, visible)
+  }
+  syncRoadLabels()
+}
+
+/**
+ * 路线编号标签：同一条线路沿多个路段保留候选点，
+ * 当前视野里每隔一段距离显示一个，避免只按全线中点导致某个片区始终没有名字。
+ */
+function buildRoadLabels(m) {
+  clearRoadLabels()
+  if (!m || !roadData) return
+  const groups = new Map()
+  for (const feature of roadData.features) {
+    const kind = feature.properties?.kind
+    const ref = String(feature.properties?.label || feature.properties?.ref || '')
+      .split(';')
+      .map((item) => item.trim())
+      .filter(Boolean)[0]
+    const coords = feature.geometry?.coordinates
+    if (!ROAD_BY_KEY.has(kind) || !ref || !Array.isArray(coords) || coords.length < 2) continue
+    const key = `${kind}|${ref}`
+    let group = groups.get(key)
+    if (!group) {
+      group = { kind, ref, candidates: [] }
+      groups.set(key, group)
+    }
+    group.candidates.push({ length: lineLength(coords), point: lineMidpoint(coords) })
+  }
+  const ordered = [...groups.values()].sort((a, b) => {
+    const priority =
+      (ROAD_BY_KEY.get(a.kind)?.priority ?? 99) - (ROAD_BY_KEY.get(b.kind)?.priority ?? 99)
+    if (priority) return priority
+    return (
+      Math.max(...b.candidates.map((c) => c.length)) -
+      Math.max(...a.candidates.map((c) => c.length))
+    )
+  })
+  const MIN_ANCHOR_GAP = 0.05
+  for (const group of ordered) {
+    group.candidates.sort((a, b) => b.length - a.length)
+    const kept = []
+    for (const candidate of group.candidates) {
+      if (kept.some((other) => geoDistance(other.point, candidate.point) < MIN_ANCHOR_GAP)) continue
+      kept.push(candidate)
+    }
+    for (const candidate of kept) {
+      const el = document.createElement('div')
+      el.className = 'road-ref-label'
+      el.style.setProperty('--c', ROAD_COLORS[group.kind])
+      el.textContent = group.ref
+      const marker = new maplibregl.Marker({ element: el, anchor: 'center' })
+        .setLngLat(candidate.point)
+        .addTo(m)
+      roadLabelMarkers.push({
+        key: `${group.kind}|${group.ref}`,
+        kind: group.kind,
+        marker,
+        el,
+        width: roadLabelWidth(group.ref),
+        priority: ROAD_BY_KEY.get(group.kind)?.priority ?? 99,
+        length: candidate.length
+      })
+    }
+  }
+  syncRoadLabels()
+}
+
+/** 标签宽度估算：中文按 10px、ASCII 按 6.2px，用于标签避让 */
+function roadLabelWidth(text) {
+  let width = 0
+  for (const char of text) width += /[\u2e80-\u9fff]/.test(char) ? 10 : 6.2
+  return Math.ceil(width + 12)
+}
+
+function lineLength(coords) {
+  let total = 0
+  for (let i = 1; i < coords.length; i++) {
+    const a = coords[i - 1]
+    const b = coords[i]
+    const cos = Math.cos((((a[1] + b[1]) / 2) * Math.PI) / 180)
+    total += Math.hypot((b[0] - a[0]) * cos, b[1] - a[1])
+  }
+  return total
+}
+
+function lineMidpoint(coords) {
+  let total = 0
+  const segments = []
+  for (let i = 1; i < coords.length; i++) {
+    const a = coords[i - 1]
+    const b = coords[i]
+    const cos = Math.cos((((a[1] + b[1]) / 2) * Math.PI) / 180)
+    const length = Math.hypot((b[0] - a[0]) * cos, b[1] - a[1])
+    segments.push({ a, b, length })
+    total += length
+  }
+  let remaining = total / 2
+  for (const segment of segments) {
+    if (remaining <= segment.length) {
+      const ratio = segment.length ? remaining / segment.length : 0
+      return [
+        segment.a[0] + (segment.b[0] - segment.a[0]) * ratio,
+        segment.a[1] + (segment.b[1] - segment.a[1]) * ratio
+      ]
+    }
+    remaining -= segment.length
+  }
+  return coords[coords.length - 1]
+}
+
+function geoDistance(a, b) {
+  const cos = Math.cos((((a[1] + b[1]) / 2) * Math.PI) / 180)
+  return Math.hypot((a[0] - b[0]) * cos, a[1] - b[1])
+}
+
+function clearRoadLabels() {
+  while (roadLabelMarkers.length) roadLabelMarkers.pop().marker.remove()
+}
+
+/** 标签显隐：先看勾选，再按像素位置避让；同一条线路至少隔一段距离才重复显示 */
+function syncRoadLabels() {
+  const m = map.value
+  if (!m) return
+  const ROUTE_LABEL_GAP = 120
+  const placed = []
+  const placedByRoute = new Map()
+  const ordered = [...roadLabelMarkers].sort((a, b) => a.priority - b.priority || b.length - a.length)
+  for (const item of ordered) {
+    const visible = roadShown.value && roadChecks.value.includes(item.kind)
+    if (!visible) {
+      item.el.style.display = 'none'
+      continue
+    }
+    const point = m.project(item.marker.getLngLat())
+    const routePoints = placedByRoute.get(item.key) || []
+    const tooClose = routePoints.some(
+      (other) => Math.hypot(other.x - point.x, other.y - point.y) < ROUTE_LABEL_GAP
+    )
+    if (tooClose) {
+      item.el.style.display = 'none'
+      continue
+    }
+    const box = {
+      left: point.x - item.width / 2,
+      right: point.x + item.width / 2,
+      top: point.y - 8,
+      bottom: point.y + 8
+    }
+    const overlaps = placed.some(
+      (other) =>
+        box.left < other.right + 3 &&
+        box.right + 3 > other.left &&
+        box.top < other.bottom + 2 &&
+        box.bottom + 2 > other.top
+    )
+    if (overlaps) {
+      item.el.style.display = 'none'
+      continue
+    }
+    placed.push(box)
+    routePoints.push(point)
+    placedByRoute.set(item.key, routePoints)
+    item.el.style.display = ''
+  }
+}
+
+/** 首次勾选时按需加载公路数据；失败后保留数据为空，允许重试 */
+function ensureRoadsLoaded() {
+  if (!roadVisible.value) {
+    applyRoadState()
+    return Promise.resolve()
+  }
+  if (roadData) {
+    applyRoadState()
+    return Promise.resolve()
+  }
+  if (roadRequest) return roadRequest
+  roadState.value = 'loading'
+  roadError.value = ''
+  roadRequest = fetch(ROAD_DATA_URL)
+    .then((res) => {
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      return res.json()
+    })
+    .then((data) => {
+      if (!alive) return
+      if (data?.type !== 'FeatureCollection' || !Array.isArray(data.features)) {
+        throw new Error('GeoJSON 格式异常')
+      }
+      roadData = data
+      const counts = Object.fromEntries(ROAD_OPTIONS.map((option) => [option.key, 0]))
+      data.features.forEach((feature) => {
+        const kind = feature.properties?.kind
+        if (kind in counts) counts[kind]++
+      })
+      roadCounts.value = counts
+      if (overlayDone && map.value) addRoadLayers(map.value)
+      roadState.value = 'ready'
+      applyRoadState()
+    })
+    .catch((err) => {
+      if (!alive) return
+      console.warn('[map] 公路数据加载失败：', err?.message || err)
+      roadData = null
+      roadRequest = null
+      roadState.value = 'error'
+      roadError.value = '公路数据加载失败'
+      applyRoadState()
+    })
+  return roadRequest
+}
+
+function retryRoads() {
+  roadEnabled.value = true
+  roadRequest = null
+  roadState.value = 'idle'
+  roadError.value = ''
+  if (!roadChecks.value.length) roadChecks.value = ['national', 'provincial']
+  ensureRoadsLoaded()
 }
 
 /** 切换底图样式：只改 source tiles 与 raster paint，不重建地图 */
@@ -1322,6 +1705,15 @@ function syncMarkerVisibility() {
 
 watch(layerChecks, applyLayerState, { deep: true })
 
+watch(
+  [roadChecks, roadEnabled],
+  () => {
+    if (roadEnabled.value && roadChecks.value.length) ensureRoadsLoaded()
+    else applyRoadState()
+  },
+  { deep: true }
+)
+
 watch(() => props.hiddenCodes, syncMarkerVisibility, { deep: true })
 
 watch(stationsOn, syncMarkerVisibility)
@@ -1448,8 +1840,17 @@ function buildOverlay() {
     console.error('[map] 区县图层初始化失败：', err?.message || err)
   }
 
+  if (roadData) {
+    try {
+      addRoadLayers(m)
+    } catch (err) {
+      console.error('[map] 公路图层初始化失败：', err?.message || err)
+    }
+  }
+
   renderMarkers()
   applyLayerState()
+  applyRoadState()
   gridOverlay = new GridOverlay(m)
   if (gridDataActive.value && gridField.value) {
     const palette =
@@ -1460,6 +1861,8 @@ function buildOverlay() {
     syncGridOverlayVisibility()
   }
   m.on('idle', refreshDistrictLabelsIfNeeded)
+  m.on('moveend', syncRoadLabels)
+  m.on('resize', syncRoadLabels)
   fitToCity(m)
 }
 
@@ -1520,6 +1923,7 @@ onBeforeUnmount(() => {
   gridOverlay?.remove()
   gridOverlay = null
   clearDistrictLabels()
+  clearRoadLabels()
   fieldCache.clear()
   cancelAnimationFrame(resizeRaf)
   resizeObserver?.disconnect()
@@ -1591,6 +1995,41 @@ onBeforeUnmount(() => {
         <el-checkbox-group v-model="layerChecks" class="lp-checks">
           <el-checkbox v-for="opt in layerOptions" :key="opt.key" :value="opt.key">{{ opt.label }}</el-checkbox>
         </el-checkbox-group>
+      </el-popover>
+
+      <el-popover
+        v-model:visible="roadOpen"
+        placement="left"
+        :width="216"
+        trigger="click"
+        popper-class="map-layer-pop"
+      >
+        <template #reference>
+          <el-button
+            class="map-tool has-lbl"
+            :class="{ 'is-on': roadShown || roadOpen }"
+            title="公路：显示 / 隐藏石家庄市高速、国道、省道、县道、乡道（数据来源 OpenStreetMap）"
+          >
+            <el-icon><Guide /></el-icon>
+            <span class="mt-t">公路</span>
+          </el-button>
+        </template>
+
+        <div class="lp-h">公路图层</div>
+        <el-checkbox-group v-model="roadChecks" class="lp-checks">
+          <el-checkbox v-for="opt in ROAD_OPTIONS" :key="opt.key" :value="opt.key">
+            <span class="road-opt">
+              <i class="road-sw" :style="{ background: opt.color, color: opt.color }"></i>
+              {{ opt.label }}
+              <em v-if="roadState === 'ready'" class="road-cnt">{{ roadCounts[opt.key] || 0 }} 段</em>
+            </span>
+          </el-checkbox>
+        </el-checkbox-group>
+        <div v-if="roadState === 'loading'" class="lp-tip">公路数据加载中…</div>
+        <div v-else-if="roadState === 'error'" class="lp-tip road-err">
+          {{ roadError }}
+          <button type="button" class="lp-retry" @click="retryRoads">重试</button>
+        </div>
       </el-popover>
 
       <el-popover
