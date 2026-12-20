@@ -376,7 +376,7 @@ onBeforeUnmount(() => {
 .login-bg {
   position: absolute;
   inset: 0;
-  background: #060d16 url("../assets/images/login-bg.webp") center / cover no-repeat;
+  background: #060d16 url("../assets/images/portal-bg.png") center / cover no-repeat;
   filter: saturate(1) brightness(1.02);
 }
 
