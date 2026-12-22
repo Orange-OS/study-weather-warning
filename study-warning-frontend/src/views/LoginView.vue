@@ -1,29 +1,27 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import ConsoleIcon from '../components/console/ConsoleIcon.vue'
 import { useConsoleStage } from '../composables/useConsoleStage'
+import { login } from '../auth/session'
+import { safeRedirect } from '../auth/redirect'
 
 const router = useRouter()
+const route = useRoute()
 const { scale, stageWidth, stageHeight } = useConsoleStage()
 /** 视口比 16:9 更高时，舞台向下延展，登录卡跟着下移以保持视觉居中 */
 const cardTop = computed(() => 196 + Math.max(0, (stageHeight.value - 1080) / 2))
 
-const CAPTCHA_CHARS = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'
 const form = reactive({
   username: '',
   password: '',
-  captcha: '',
   remember: false
 })
 
-const captcha = ref('7K2D')
-const captchaNonce = ref(0)
 const showPassword = ref(false)
 const shaking = ref(false)
 const toast = ref('')
-
-const captchaChars = computed(() => captcha.value.split(''))
+const loading = ref(false)
 
 let toastTimer = null
 let shakeTimer = null
@@ -47,24 +45,12 @@ function shakeCard() {
   })
 }
 
-function refreshCaptcha() {
-  let next = ''
-  do {
-    next = Array.from(
-      { length: 4 },
-      () => CAPTCHA_CHARS[Math.floor(Math.random() * CAPTCHA_CHARS.length)]
-    ).join('')
-  } while (next === captcha.value)
-  captcha.value = next
-  captchaNonce.value += 1
-  form.captcha = ''
-}
-
 function handleForgot() {
   notify('请联系系统管理员重置密码')
 }
 
-function handleSubmit() {
+async function handleSubmit() {
+  if (loading.value) return
   if (!form.username) {
     notify('请输入账号')
     shakeCard()
@@ -75,34 +61,37 @@ function handleSubmit() {
     shakeCard()
     return
   }
-  if (!form.captcha) {
-    notify('请输入验证码')
-    shakeCard()
-    return
-  }
-  if (form.captcha.toUpperCase() !== captcha.value) {
-    notify('验证码不正确，请重新输入')
-    refreshCaptcha()
-    shakeCard()
-    return
-  }
-
-  const profile = { name: form.username, loginAt: Date.now() }
+  loading.value = true
   try {
-    sessionStorage.setItem('weather-console-user', JSON.stringify(profile))
-    if (form.remember) localStorage.setItem('weather-console-user', JSON.stringify(profile))
-    else localStorage.removeItem('weather-console-user')
-  } catch {
-    // 浏览器禁用存储时仍允许进入门户，本阶段不依赖后端会话
+    const profile = await login({
+      username: form.username.trim(),
+      password: form.password,
+      rememberMe: form.remember
+    })
+    try {
+      if (form.remember) localStorage.setItem('weather-console-last-username', form.username.trim())
+      else localStorage.removeItem('weather-console-last-username')
+    } catch {
+      // 记住账号只是便利功能，存储不可用时忽略
+    }
+    if (profile?.mustChangePassword) {
+      await router.replace({ name: 'change-password' })
+    } else {
+      await router.replace(safeRedirect(route.query.redirect, '/portal'))
+    }
+  } catch (err) {
+    notify(err?.message || '登录失败，请稍后重试')
+    shakeCard()
+  } finally {
+    loading.value = false
   }
-  router.push('/portal')
 }
 
 onMounted(() => {
   try {
-    const saved = JSON.parse(localStorage.getItem('weather-console-user') || 'null')
-    if (saved && typeof saved.name === 'string' && saved.name) {
-      form.username = saved.name
+    const saved = localStorage.getItem('weather-console-last-username')
+    if (saved) {
+      form.username = saved
       form.remember = true
     }
   } catch {
@@ -293,35 +282,6 @@ onBeforeUnmount(() => {
               </button>
             </label>
 
-            <div class="captcha-row">
-              <label class="field captcha-field">
-                <ConsoleIcon name="grid" class="field-icon" :size="21" />
-                <input
-                  v-model.trim="form.captcha"
-                  type="text"
-                  name="captcha"
-                  maxlength="4"
-                  autocomplete="off"
-                  spellcheck="false"
-                  placeholder="请输入验证码"
-                  aria-label="验证码"
-                />
-              </label>
-              <button
-                type="button"
-                class="captcha-card"
-                title="点击刷新验证码"
-                aria-label="验证码，点击刷新"
-                @click="refreshCaptcha"
-              >
-                <span
-                  v-for="(char, index) in captchaChars"
-                  :key="`${captchaNonce}-${index}`"
-                  class="captcha-char"
-                >{{ char }}</span>
-              </button>
-            </div>
-
             <div class="login-options">
               <label class="remember">
                 <input v-model="form.remember" type="checkbox" />
@@ -333,7 +293,7 @@ onBeforeUnmount(() => {
               <button type="button" class="forgot-btn" @click="handleForgot">忘记密码</button>
             </div>
 
-            <button type="submit" class="submit-btn">
+            <button type="submit" class="submit-btn" :disabled="loading">
               <span>登</span><span>录</span>
             </button>
           </form>
@@ -616,99 +576,6 @@ onBeforeUnmount(() => {
   outline-offset: 1px;
 }
 
-.captcha-row {
-  display: flex;
-  gap: 17px;
-  margin-top: 16px;
-}
-
-.captcha-field {
-  flex: 1;
-  min-width: 0;
-}
-
-.captcha-card {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  gap: 2px;
-  width: 171px;
-  height: 52px;
-  padding: 0;
-  overflow: hidden;
-  border: 1px solid rgba(101, 157, 218, .52);
-  border-radius: 12px;
-  background:
-    repeating-linear-gradient(112deg, rgba(131, 186, 238, .055) 0 2px, transparent 2px 12px),
-    linear-gradient(135deg, rgba(13, 43, 79, .74), rgba(7, 25, 48, .5));
-  box-shadow: inset 0 0 22px rgba(26, 88, 156, .22);
-  cursor: pointer;
-  transition: border-color .2s ease, box-shadow .2s ease, filter .2s ease;
-}
-
-.captcha-card::before,
-.captcha-card::after {
-  content: "";
-  position: absolute;
-  left: -10%;
-  right: -10%;
-  height: 1px;
-  background: rgba(132, 189, 242, .36);
-  transform: rotate(-12deg);
-  pointer-events: none;
-}
-
-.captcha-card::before {
-  top: 19px;
-}
-
-.captcha-card::after {
-  bottom: 16px;
-  background: rgba(132, 189, 242, .2);
-  transform: rotate(10deg);
-}
-
-.captcha-card:hover {
-  border-color: rgba(127, 194, 249, .9);
-  box-shadow: 0 0 19px rgba(45, 131, 226, .26), inset 0 0 22px rgba(27, 92, 164, .26);
-  filter: brightness(1.06);
-}
-
-.captcha-card:focus-visible {
-  outline: 2px solid rgba(129, 198, 250, .85);
-  outline-offset: 2px;
-}
-
-.captcha-char {
-  position: relative;
-  z-index: 1;
-  display: inline-block;
-  font-family: "Bahnschrift", "DIN Alternate", "Segoe UI", sans-serif;
-  font-size: 31px;
-  font-weight: 600;
-  line-height: 1;
-  color: #c8e7ff;
-  text-shadow: 0 0 11px rgba(80, 154, 255, .6);
-}
-
-.captcha-char:nth-child(1) {
-  transform: rotate(-4deg) translateY(1px);
-}
-
-.captcha-char:nth-child(2) {
-  transform: rotate(2deg) translateY(-1px);
-}
-
-.captcha-char:nth-child(3) {
-  transform: rotate(-2deg) translateY(1px);
-}
-
-.captcha-char:nth-child(4) {
-  transform: rotate(3deg) translateY(-1px);
-}
-
 .login-options {
   display: flex;
   align-items: center;
@@ -954,8 +821,7 @@ onBeforeUnmount(() => {
 
   .submit-btn,
   .login-toast,
-  .field,
-  .captcha-card {
+  .field {
     transition: none;
   }
 }

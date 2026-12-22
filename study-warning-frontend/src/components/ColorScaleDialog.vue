@@ -167,7 +167,7 @@ async function save() {
         <el-button size="small" @click="restoreDefault">恢复默认</el-button>
         <RouterLink
           class="cs-admin-link"
-          :to="{ name: 'system-color-scales', query: { element: currentKey } }"
+          :to="{ name: 'admin-color-scales', query: { element: currentKey } }"
           target="_blank"
           rel="noopener"
         >

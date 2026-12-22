@@ -293,6 +293,12 @@ function dotStyle(values, index) {
   padding: 17px 22px 0;
 }
 
+.trend-head::before,
+.trend-head::after {
+  content: none;
+  display: none;
+}
+
 .trend-heading {
   display: flex;
   align-items: flex-start;

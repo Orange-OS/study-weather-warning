@@ -8,7 +8,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview --port 4173 --strictPort",
-    "test": "node --test tests/colorScale.test.mjs tests/cesiumWeather.test.mjs tests/gridParams.test.mjs"
+    "test": "node --test tests/colorScale.test.mjs tests/cesiumWeather.test.mjs tests/gridParams.test.mjs tests/authUtils.test.mjs"
   },
   "dependencies": {
     "@element-plus/icons-vue": "^2.3.2",

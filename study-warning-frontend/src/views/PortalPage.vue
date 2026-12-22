@@ -1,6 +1,8 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { accessibleMenu, allMenusForScope, authState, logout } from '../auth/session'
+import { confirmLogout } from '../auth/logoutFlow'
 import ConsoleIcon from '../components/console/ConsoleIcon.vue'
 import WeatherIcon from '../components/WeatherIcon.vue'
 import monitorThumb from '../assets/images/screen-monitor-thumb.svg'
@@ -8,6 +10,12 @@ import warningThumb from '../assets/images/screen-warning-thumb.svg'
 import serviceThumb from '../assets/images/screen-service-thumb.svg'
 
 const router = useRouter()
+const session = authState()
+const userName = computed(() => session.user?.nickname || session.user?.username || '')
+const userRole = computed(() => {
+  const names = session.roles.map((role) => role.name).filter(Boolean)
+  return names.length ? names.join(' / ') : '已登录用户'
+})
 /** 平面满幅：宽、高分别按 1920×1080 反算缩放比，任何窗口都铺满且没有黑边 */
 const scaleX = ref(1)
 const scaleY = ref(1)
@@ -39,13 +47,42 @@ const navItems = [
   { key: 'help', label: '帮助中心' }
 ]
 
+const visibleNavItems = computed(() =>
+  navItems.filter((item) => item.key !== 'monitor' || accessibleMenu('dashboard'))
+)
+
 function openNav(item) {
   if (item.active) return
   if (item.routeName) {
-    router.push({ name: item.routeName })
+    navigate(item.routeName, item.label)
     return
   }
   notify(`${item.label}模块将在后续阶段接入`)
+}
+
+function navigate(routeName, label) {
+  if (routeName === 'dashboard' && !accessibleMenu('dashboard')) {
+    notify(`当前账号暂无${label}访问权限`)
+    return
+  }
+  if (routeName.startsWith('admin-') && !accessibleMenu(routeName)) {
+    const first = allMenusForScope('ADMIN').find(
+      (node) => node.enabled !== 0 && node.routeName && accessibleMenu(node.routeName)
+    )
+    if (first) {
+      router.push({ name: first.routeName })
+      return
+    }
+    notify(`当前账号暂无${label}访问权限`)
+    return
+  }
+  router.push({ name: routeName })
+}
+
+async function handleLogout() {
+  if (!(await confirmLogout())) return
+  await logout()
+  await router.replace({ name: 'login' })
 }
 
 const now = ref(new Date())
@@ -62,37 +99,46 @@ const timeText = computed(
 
 /* ── 大屏入口 ─────────────────────────────────────────────── */
 
-const screens = [
-  {
-    key: 'monitor',
-    no: '01',
-    name: '气象监测大屏',
+const SCREEN_META = {
+  'screen.monitor': {
     en: 'METEOROLOGICAL MONITORING',
     desc: '全域实况监测 · 多要素融合感知',
-    thumb: monitorThumb,
-    routeName: 'dashboard'
+    thumb: monitorThumb
   },
-  {
-    key: 'warning',
-    no: '02',
-    name: '预警指挥大屏',
+  'screen.warning': {
     en: 'EARLY WARNING COMMAND',
     desc: '灾害预警研判 · 联动指挥调度',
     thumb: warningThumb
   },
-  {
-    key: 'service',
-    no: '03',
-    name: '气象服务大屏',
+  'screen.service': {
     en: 'METEOROLOGICAL SERVICE',
     desc: '面向公众民生 · 行业精细化服务',
     thumb: serviceThumb
   }
-]
+}
+
+const screens = computed(() =>
+  session.menus
+    .filter((node) => node.scope === 'SCREEN' && node.enabled !== 0)
+    .slice()
+    .sort((a, b) => (a.sortNo ?? 0) - (b.sortNo ?? 0) || a.id - b.id)
+    .map((menu, index) => {
+      const meta = SCREEN_META[menu.code]
+      return {
+        key: menu.code || String(menu.id),
+        no: String(index + 1).padStart(2, '0'),
+        name: menu.name,
+        en: meta?.en || 'CUSTOM DASHBOARD',
+        desc: meta?.desc || '按业务需要配置的大屏入口',
+        thumb: meta?.thumb || monitorThumb,
+        routeName: menu.routeName || null
+      }
+    })
+)
 
 function openScreen(item) {
   if (item.routeName) {
-    router.push({ name: item.routeName })
+    navigate(item.routeName, item.name)
     return
   }
   notify(`${item.name}将在后续阶段接入`)
@@ -108,18 +154,18 @@ const modules = [
   { key: 'tasks', name: '任务调度', desc: '定时任务 · 流程调度 · 任务监控', icon: 'calendar', routeName: 'admin-tasks' },
   { key: 'users', name: '用户权限', desc: '账号管理 · 角色授权 · 安全审计', icon: 'users', routeName: 'admin-users' },
   {
-    key: 'settings',
-    name: '系统设置',
-    desc: '参数配置 · 日志管理 · 系统维护',
-    icon: 'settings',
-    routeName: 'system'
+    key: 'color-scale',
+    name: '色卡管理',
+    desc: '地图着色 · 色阶配置 · 统一展示',
+    icon: 'database',
+    routeName: 'admin-color-scales'
   },
   { key: 'overview', name: '系统概况', desc: '运行态势 · 指标统计 · 可视分析', icon: 'activity' }
 ]
 
 function openModule(item) {
   if (item.routeName) {
-    router.push({ name: item.routeName })
+    navigate(item.routeName, item.name)
     return
   }
   notify(`${item.name}模块页面将在后续阶段接入`)
@@ -172,7 +218,7 @@ onBeforeUnmount(() => {
 
           <nav class="portal-nav" aria-label="主导航">
             <button
-              v-for="item in navItems"
+              v-for="item in visibleNavItems"
               :key="item.key"
               type="button"
               :class="{ active: item.active }"
@@ -208,11 +254,14 @@ onBeforeUnmount(() => {
 
             <div class="user">
               <span class="user-avatar"><ConsoleIcon name="user" :size="24" :stroke-width="1.4" /></span>
-              <span class="user-copy"><b>管理员</b><i>气象业务员</i></span>
+              <span class="user-copy"><b>{{ userName }}</b><i>{{ userRole }}</i></span>
               <svg class="user-caret" viewBox="0 0 12 12" fill="none" aria-hidden="true">
                 <path d="m2.5 4.5 3.5 3.5 3.5-3.5" />
               </svg>
             </div>
+            <button class="portal-logout" type="button" title="退出登录" @click="handleLogout">
+              退出
+            </button>
           </div>
         </header>
 
@@ -235,7 +284,7 @@ onBeforeUnmount(() => {
           </div>
         </div>
 
-        <section class="portal-screens" aria-label="大屏中心">
+        <section v-if="screens.length" class="portal-screens" aria-label="大屏中心">
           <article
             v-for="item in screens"
             :key="item.key"
@@ -637,6 +686,23 @@ onBeforeUnmount(() => {
   stroke-width: 1.5;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+.portal-logout {
+  padding: 5px 10px;
+  border: 1px solid rgba(109, 174, 214, 0.38);
+  border-radius: 6px;
+  background: rgba(9, 26, 42, 0.5);
+  color: #9db6c9;
+  font-family: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  transition: color 0.16s, border-color 0.16s;
+}
+
+.portal-logout:hover {
+  border-color: rgba(155, 213, 245, 0.75);
+  color: #e8f6ff;
 }
 
 /* ── 中央标题 ─────────────────────────────────────────── */

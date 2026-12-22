@@ -1,23 +1,15 @@
+import { request } from './http'
+
 /**
  * 后端接口封装。VITE_API_BASE 为空时走同源（开发环境由 vite proxy 转发到 192.168.1.8:8081）。
- * 任何一个接口失败都会让 loadSnapshot 返回 null，由调用方回退到快照数据。
+ * 所有请求由 http.js 统一携带登录令牌；任何一个接口失败都会让 loadSnapshot 返回 null，
+ * 由调用方回退到快照数据，认证失效则由统一处理器跳转登录页。
  */
-const BASE = (import.meta.env.VITE_API_BASE || '').replace(/\/$/, '')
 // limit=800 时响应约 170KB，冷启动/弱网下 4 秒容易超时，放宽到 12 秒
 const TIMEOUT = 12000
 
-const url = (path) => `${BASE}${path}`
-
 async function getJSON(path) {
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), TIMEOUT)
-  try {
-    const res = await fetch(url(path), { signal: controller.signal })
-    if (!res.ok) throw new Error(`${path} → HTTP ${res.status}`)
-    return await res.json()
-  } finally {
-    clearTimeout(timer)
-  }
+  return request(path, { timeout: TIMEOUT })
 }
 
 const stripCity = (name = '') => name.replace(/^石家庄市/, '')
@@ -228,17 +220,6 @@ export class GridFieldError extends Error {
  * 解码首帧可能较慢，单独放宽到 30 秒，并支持外部 AbortSignal 取消。
  */
 export async function loadGridField({ fileId, param, step, bbox, signal }) {
-  const controller = new AbortController()
-  let timedOut = false
-  const timer = setTimeout(() => {
-    timedOut = true
-    controller.abort()
-  }, 30000)
-  const onAbort = () => controller.abort()
-  if (signal) {
-    if (signal.aborted) controller.abort()
-    else signal.addEventListener('abort', onAbort, { once: true })
-  }
   try {
     const bboxText = Array.isArray(bbox) ? bbox.join(',') : String(bbox)
     const query = new URLSearchParams({
@@ -247,24 +228,15 @@ export async function loadGridField({ fileId, param, step, bbox, signal }) {
       step: String(step),
       bbox: bboxText
     })
-    const res = await fetch(url(`/api/weather/grid/field?${query.toString()}`), {
-      signal: controller.signal
+    return await request(`/api/weather/grid/field?${query.toString()}`, {
+      timeout: 30000,
+      signal
     })
-    if (!res.ok) {
-      const body = await res.json().catch(() => null)
-      const fallback = res.status === 404 ? '该要素在此时次没有网格数据' : '网格数据加载失败'
-      throw new GridFieldError(body?.message || body?.error || fallback, res.status)
-    }
-    return await res.json()
   } catch (err) {
-    if (err?.name === 'AbortError') {
-      if (timedOut) throw new GridFieldError('网格数据加载超时', 408)
-      throw err
-    }
-    throw err
-  } finally {
-    clearTimeout(timer)
-    if (signal) signal.removeEventListener('abort', onAbort)
+    if (err?.name === 'GridFieldError') throw err
+    if (err?.name === 'AbortError') throw err
+    const fallback = err?.status === 404 ? '该要素在此时次没有网格数据' : '网格数据加载失败'
+    throw new GridFieldError(err?.message || fallback, err?.status || 0)
   }
 }
 
@@ -283,21 +255,9 @@ export async function loadColorScales() {
 
 /** 保存单个要素的色卡；后端校验失败时抛出带原因的错误 */
 export async function saveColorScale(element, scale) {
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), TIMEOUT)
-  try {
-    const res = await fetch(url(`/api/weather/color-scales/${encodeURIComponent(element)}`), {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(scale),
-      signal: controller.signal
-    })
-    const body = await res.json().catch(() => null)
-    if (!res.ok) {
-      throw new Error(body?.error || body?.message || `保存色卡失败（HTTP ${res.status}）`)
-    }
-    return body
-  } finally {
-    clearTimeout(timer)
-  }
+  return request(`/api/weather/color-scales/${encodeURIComponent(element)}`, {
+    method: 'PUT',
+    body: scale,
+    timeout: TIMEOUT
+  })
 }

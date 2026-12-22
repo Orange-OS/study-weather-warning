@@ -2,44 +2,58 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { RouterView, useRoute, useRouter } from 'vue-router'
 import ConsoleIcon from '../../components/console/ConsoleIcon.vue'
+import MenuNav from '../../components/console/MenuNav.vue'
 import WeatherIcon from '../../components/WeatherIcon.vue'
 import { useConsoleStage } from '../../composables/useConsoleStage'
 import { ensureWorkbenchData, useWorkbenchData } from '../../composables/useWorkbenchData'
-import { ADMIN_MENU } from '../../config/adminMenu'
+import { authState, logout } from '../../auth/session'
+import { confirmLogout } from '../../auth/logoutFlow'
 import adminBg from '../../assets/images/admin-bg.png'
 
 const route = useRoute()
 const router = useRouter()
 const { scale, stageWidth, stageHeight } = useConsoleStage()
 const { weather, searchStations } = useWorkbenchData()
+const session = authState()
 
 // 后台与工作台共用同一份实况快照，进入后台即开始加载
 ensureWorkbenchData()
 
 /* ── 当前标题 / 菜单高亮 ─────────────────────────────────── */
 
-const userName = ref('管理员')
-try {
-  const raw =
-    sessionStorage.getItem('weather-console-user') ||
-    localStorage.getItem('weather-console-user') ||
-    'null'
-  const saved = JSON.parse(raw)
-  if (saved && typeof saved.name === 'string' && saved.name) userName.value = saved.name
-} catch {
-  // 忽略损坏的本地缓存
+const userName = computed(() => session.user?.nickname || session.user?.username || '')
+const userRole = computed(() => {
+  const names = session.roles.map((role) => role.name).filter(Boolean)
+  return names.length ? names.join(' / ') : '已登录用户'
+})
+const adminMenus = computed(() => session.menus.filter((node) => node.scope === 'ADMIN'))
+
+function flattenMenuPages(nodes, result = []) {
+  ;(nodes || []).forEach((node) => {
+    if (node.routeName && node.enabled !== 0) result.push(node)
+    if (node.children?.length) flattenMenuPages(node.children, result)
+  })
+  return result
 }
 
 const heading = computed(() => route.meta.heading || '工作台')
 const subtitle = computed(() => String(route.meta.subtitle || '').replace('{user}', userName.value))
-const currentMenuKey = computed(() => route.meta.menuKey || 'workbench')
+const currentRouteName = computed(() => String(route.name || ''))
+const searchableMenus = computed(() => flattenMenuPages(adminMenus.value))
 
 function openMenu(item) {
-  if (route.name !== item.routeName) router.push({ name: item.routeName })
+  if (item.routeName && route.name !== item.routeName) router.push({ name: item.routeName })
 }
 
-function goDashboard() {
-  router.push({ name: 'dashboard' })
+function goPortal() {
+  router.push({ name: 'portal' })
+}
+
+async function handleLogout() {
+  userMenuOpen.value = false
+  if (!(await confirmLogout())) return
+  await logout()
+  await router.replace({ name: 'login' })
 }
 
 /* ── 时钟 ─────────────────────────────────────────────────── */
@@ -64,14 +78,21 @@ const keyword = ref('')
 const searchOpen = ref(false)
 const searchWrapRef = ref(null)
 const searchInputRef = ref(null)
+const userMenuOpen = ref(false)
+const userMenuRef = ref(null)
+
+function toggleUserMenu() {
+  userMenuOpen.value = !userMenuOpen.value
+  if (userMenuOpen.value) searchOpen.value = false
+}
 
 const menuResults = computed(() => {
   const kw = keyword.value.trim()
   if (!kw) return []
-  return ADMIN_MENU.filter((item) => item.label.includes(kw)).map((item) => ({
+  return searchableMenus.value.filter((item) => item.name.includes(kw)).map((item) => ({
     type: 'menu',
-    key: `menu-${item.key}`,
-    label: item.label,
+    key: `menu-${item.id}`,
+    label: item.name,
     sub: '后台菜单',
     routeName: item.routeName
   }))
@@ -115,8 +136,13 @@ function closeSearch() {
 }
 
 function onKeydown(event) {
+  if (event.key === 'Escape' && userMenuOpen.value) {
+    userMenuOpen.value = false
+    return
+  }
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
     event.preventDefault()
+    userMenuOpen.value = false
     searchInputRef.value?.focus()
     searchInputRef.value?.select()
     if (keyword.value.trim()) searchOpen.value = true
@@ -126,6 +152,9 @@ function onKeydown(event) {
 function onDocumentMouseDown(event) {
   if (searchOpen.value && searchWrapRef.value && !searchWrapRef.value.contains(event.target)) {
     searchOpen.value = false
+  }
+  if (userMenuOpen.value && userMenuRef.value && !userMenuRef.value.contains(event.target)) {
+    userMenuOpen.value = false
   }
 }
 
@@ -198,30 +227,26 @@ onBeforeUnmount(() => {
           </div>
 
           <nav class="side-nav" aria-label="后台菜单">
-            <button
-              v-for="item in ADMIN_MENU"
-              :key="item.key"
-              type="button"
-              class="nav-item"
-              :class="{ active: currentMenuKey === item.key }"
-              :aria-current="currentMenuKey === item.key ? 'page' : undefined"
-              @click="openMenu(item)"
-            >
-              <ConsoleIcon :name="item.icon" :size="21" :stroke-width="1.55" />
-              <span>{{ item.label }}</span>
-              <ConsoleIcon
-                v-if="currentMenuKey !== item.key"
-                class="nav-arrow"
-                name="chevron-right"
-                :size="16"
-                :stroke-width="1.5"
-              />
-            </button>
+            <MenuNav
+              :items="adminMenus"
+              :current="currentRouteName"
+              @select="openMenu"
+            />
           </nav>
 
-          <div class="side-foot">
-            <span class="side-foot-dot" aria-hidden="true"></span>
-            <span>系统运行正常</span>
+          <div class="side-bottom">
+            <div class="side-clock" aria-label="当前时间">
+              <ConsoleIcon class="side-clock-icon" name="calendar" :size="23" :stroke-width="1.4" />
+              <div class="side-clock-copy">
+                <b>{{ timeText }}</b>
+                <span>{{ dateText }}　{{ weekdayText }}</span>
+              </div>
+            </div>
+            <button class="side-back" type="button" @click="goPortal">
+              <ConsoleIcon name="grid" :size="18" :stroke-width="1.5" />
+              <span>返回导航</span>
+              <ConsoleIcon class="side-back-arrow" name="arrow-right" :size="15" :stroke-width="1.6" />
+            </button>
           </div>
         </aside>
 
@@ -247,34 +272,48 @@ onBeforeUnmount(() => {
                 </div>
               </div>
 
-              <span class="tool-sep" aria-hidden="true"></span>
+              <div ref="userMenuRef" class="tool-user-wrap">
+                <button
+                  class="tool-user"
+                  type="button"
+                  aria-haspopup="menu"
+                  :aria-expanded="userMenuOpen"
+                  @click="toggleUserMenu"
+                >
+                  <span class="user-avatar">
+                    <ConsoleIcon name="user" :size="23" :stroke-width="1.4" />
+                  </span>
+                  <span class="user-copy">
+                    <b>{{ userName }}</b>
+                    <span :title="userRole">{{ userRole }}</span>
+                  </span>
+                  <ConsoleIcon
+                    class="user-caret"
+                    :class="{ open: userMenuOpen }"
+                    name="chevron-down"
+                    :size="14"
+                    :stroke-width="1.6"
+                  />
+                </button>
 
-              <div class="tool-time">
-                <ConsoleIcon class="time-icon" name="calendar" :size="30" :stroke-width="1.4" />
-                <div class="time-copy">
-                  <b>{{ dateText }}</b>
-                  <span>{{ weekdayText }} {{ timeText }}</span>
-                </div>
+                <Transition name="user-menu">
+                  <div v-if="userMenuOpen" class="user-menu" role="menu">
+                    <button
+                      class="user-menu-item"
+                      type="button"
+                      role="menuitem"
+                      @click="handleLogout"
+                    >
+                      <ConsoleIcon name="arrow-right" :size="16" :stroke-width="1.6" />
+                      <span>退出登录</span>
+                    </button>
+                  </div>
+                </Transition>
               </div>
 
               <button class="tool-bell" type="button" title="消息通知" @click="onBell">
                 <ConsoleIcon name="bell" :size="23" :stroke-width="1.45" />
                 <i class="bell-badge" aria-hidden="true">3</i>
-              </button>
-
-              <div class="tool-user">
-                <span class="user-avatar">
-                  <ConsoleIcon name="user" :size="23" :stroke-width="1.4" />
-                </span>
-                <span class="user-copy">
-                  <b>{{ userName }}</b>
-                  <span>系统管理员</span>
-                </span>
-              </div>
-
-              <button class="btn-screen" type="button" @click="goDashboard">
-                <ConsoleIcon name="monitor" :size="19" :stroke-width="1.5" />
-                <span>返回大屏</span>
               </button>
             </div>
           </header>
@@ -288,8 +327,8 @@ onBeforeUnmount(() => {
                 type="text"
                 name="admin-search"
                 autocomplete="off"
-                placeholder="搜索站点、数据、预警、任务..."
-                aria-label="搜索站点、数据、预警、任务"
+                placeholder="搜索站点、菜单、功能..."
+                aria-label="搜索站点、菜单、功能"
                 @focus="searchOpen = !!keyword.trim()"
                 @input="searchOpen = true"
                 @keydown.enter.prevent="submitSearch"
@@ -388,8 +427,8 @@ onBeforeUnmount(() => {
   flex-direction: column;
   min-height: 0;
   padding: 22px 20px 26px 24px;
-  border-right: 1px solid rgba(86, 148, 214, 0.14);
-  background: linear-gradient(180deg, rgba(4, 12, 27, 0.72) 0%, rgba(4, 11, 25, 0.46) 62%, rgba(4, 11, 25, 0.2) 100%);
+  border-right: 1px solid rgba(103, 169, 238, 0.22);
+  background: linear-gradient(180deg, rgba(12, 40, 78, 0.48) 0%, rgba(8, 29, 60, 0.28) 62%, rgba(6, 22, 48, 0.1) 100%);
 }
 
 .side-brand {
@@ -457,11 +496,16 @@ onBeforeUnmount(() => {
 }
 
 .side-nav {
-  flex: none;
+  flex: 1 1 auto;
+  min-height: 0;
   margin-top: 38px;
+  padding-right: 2px;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(86, 148, 214, 0.35) transparent;
 }
 
 .nav-item {
@@ -529,23 +573,101 @@ onBeforeUnmount(() => {
   filter: drop-shadow(0 0 8px rgba(79, 195, 255, 0.55));
 }
 
-.side-foot {
+.side-bottom {
   margin-top: auto;
   display: flex;
-  align-items: center;
-  gap: 9px;
-  padding-left: 4px;
-  font-size: 12px;
-  letter-spacing: 0.5px;
-  color: #7c9bbb;
+  flex-direction: column;
+  gap: 11px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(86, 148, 214, 0.16);
 }
 
-.side-foot-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #35d6a4;
-  box-shadow: 0 0 10px rgba(53, 214, 164, 0.9);
+.side-clock {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 11px;
+  border: 1px solid rgba(92, 158, 226, 0.28);
+  border-radius: 9px;
+  background: linear-gradient(160deg, rgba(25, 69, 124, 0.32), rgba(7, 27, 58, 0.22));
+}
+
+.side-clock-icon {
+  flex: none;
+  color: #86d2ff;
+  filter: drop-shadow(0 0 7px rgba(79, 195, 255, 0.36));
+}
+
+.side-clock-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.side-clock-copy b {
+  color: #eaf6ff;
+  font-family: "Bahnschrift", "DIN Alternate", "Segoe UI", sans-serif;
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: 1px;
+  white-space: nowrap;
+}
+
+.side-clock-copy span {
+  color: #8eabc8;
+  font-size: 11px;
+  letter-spacing: 0.2px;
+  white-space: nowrap;
+}
+
+.side-back {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 42px;
+  padding: 0 13px;
+  border: 1px solid rgba(101, 171, 240, 0.42);
+  border-radius: 9px;
+  background: linear-gradient(180deg, rgba(28, 78, 140, 0.34), rgba(9, 34, 68, 0.24));
+  color: #cfe6fb;
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.16s, background 0.16s, color 0.16s;
+}
+
+.side-back > .console-icon:first-child {
+  flex: none;
+  color: #82cffb;
+}
+
+.side-back > span {
+  flex: 1;
+  min-width: 0;
+}
+
+.side-back-arrow {
+  flex: none;
+  color: #74a9d4;
+  transition: transform 0.16s, color 0.16s;
+}
+
+.side-back:hover,
+.side-back:focus-visible {
+  border-color: rgba(148, 211, 255, 0.8);
+  background: linear-gradient(180deg, rgba(47, 116, 195, 0.52), rgba(16, 56, 108, 0.4));
+  color: #ffffff;
+  outline: 0;
+}
+
+.side-back:hover .side-back-arrow,
+.side-back:focus-visible .side-back-arrow {
+  color: #c8ecff;
+  transform: translateX(2px);
 }
 
 /* ── 右侧主区 ───────────────────────────────────────────── */
@@ -737,11 +859,42 @@ onBeforeUnmount(() => {
   font-weight: 600;
 }
 
+.tool-user-wrap {
+  position: relative;
+  flex: none;
+}
+
 .tool-user {
   display: flex;
   align-items: center;
   gap: 10px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tool-user:hover .user-caret {
+  color: #d4efff;
+}
+
+.tool-user:focus-visible {
+  outline: 2px solid rgba(120, 193, 245, 0.72);
+  outline-offset: 4px;
+  border-radius: 9px;
+}
+
+.user-caret {
   flex: none;
+  color: #86a9c8;
+  transition: transform 0.16s ease, color 0.16s ease;
+}
+
+.user-caret.open {
+  transform: rotate(180deg);
 }
 
 .user-avatar {
@@ -770,36 +923,67 @@ onBeforeUnmount(() => {
 .user-copy span {
   display: block;
   margin-top: 3px;
+  max-width: 180px;
+  overflow: hidden;
   font-size: 12px;
   color: #8ca7c2;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.btn-screen {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 42px;
-  padding: 0 17px;
-  border: 1px solid rgba(96, 176, 246, 0.62);
-  border-radius: 9px;
-  background: linear-gradient(180deg, rgba(32, 96, 176, 0.5), rgba(12, 46, 96, 0.46));
-  box-shadow:
-    inset 0 1px 0 rgba(170, 218, 255, 0.2),
-    0 0 18px rgba(42, 124, 222, 0.18);
-  color: #dcefff;
-  font: inherit;
-  font-size: 15px;
-  letter-spacing: 0.6px;
-  cursor: pointer;
-  transition: border-color 0.16s, color 0.16s, background 0.16s;
+.user-menu {
+  position: absolute;
+  top: calc(100% + 11px);
+  right: 0;
+  z-index: 60;
+  width: 164px;
+  padding: 6px;
+  border: 1px solid rgba(94, 162, 232, 0.42);
+  border-radius: 11px;
+  background: linear-gradient(180deg, rgba(9, 31, 62, 0.99), rgba(4, 16, 36, 0.99));
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.5), 0 0 22px rgba(42, 124, 222, 0.16);
+  backdrop-filter: blur(10px);
 }
 
-.btn-screen:hover {
-  border-color: #a5dcff;
-  background: linear-gradient(180deg, rgba(46, 120, 206, 0.62), rgba(16, 58, 118, 0.52));
+.user-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  height: 37px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #c7dcf1;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.16s, color 0.16s;
+}
+
+.user-menu-item > .console-icon {
+  flex: none;
+  color: #86c9f8;
+}
+
+.user-menu-item:hover,
+.user-menu-item:focus-visible {
+  background: rgba(56, 126, 204, 0.24);
   color: #ffffff;
+  outline: 0;
+}
+
+.user-menu-enter-active,
+.user-menu-leave-active {
+  transition: opacity 0.16s ease, transform 0.16s ease;
+}
+
+.user-menu-enter-from,
+.user-menu-leave-to {
+  opacity: 0;
+  transform: translateY(-5px) scale(0.98);
 }
 
 /* ── 搜索 ───────────────────────────────────────────────── */
@@ -938,6 +1122,7 @@ onBeforeUnmount(() => {
   flex: 1;
   min-height: 0;
   min-width: 0;
+  overflow: auto;
 }
 
 .admin-toast {

@@ -1,0 +1,402 @@
+/* 后台系统管理页共用样式：布局与深色表格基础，不改 Element Plus 组件行为 */
+.mgmt-page {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+  color: #dcebfa;
+  font-family: "MiSans", "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+}
+
+.mgmt-toolbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 42px;
+  margin-bottom: 12px;
+}
+
+.mgmt-summary {
+  color: #8eaac6;
+  font-size: 13px;
+  letter-spacing: 0.3px;
+}
+
+.mgmt-summary strong {
+  margin: 0 3px;
+  color: #aee4ff;
+  font-weight: 500;
+}
+
+.mgmt-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+
+.mgmt-actions .el-input {
+  width: 240px;
+}
+
+.mgmt-card {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid rgba(91, 160, 232, 0.38);
+  border-radius: 10px;
+  background: linear-gradient(180deg, rgba(12, 38, 77, 0.44), rgba(8, 27, 57, 0.28));
+  box-shadow: inset 0 1px 0 rgba(150, 202, 250, 0.08);
+}
+
+.mgmt-table-wrap {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.mgmt-table-wrap .el-table {
+  --el-table-bg-color: transparent;
+  --el-table-tr-bg-color: transparent;
+  --el-table-header-bg-color: rgba(20, 54, 96, 0.58);
+  --el-table-border-color: rgba(84, 135, 190, 0.18);
+  --el-table-text-color: #d5e5f5;
+  --el-table-header-text-color: #98b7d5;
+  --el-table-row-hover-bg-color: rgba(44, 108, 180, 0.16);
+  --el-table-current-row-bg-color: rgba(44, 108, 180, 0.18);
+  font-size: 13px;
+}
+
+.mgmt-table-wrap .el-table th.el-table__cell {
+  font-weight: 500;
+  letter-spacing: 0.4px;
+}
+
+.mgmt-table-wrap .el-table .cell {
+  white-space: nowrap;
+}
+
+.mgmt-code {
+  padding: 2px 7px;
+  border: 1px solid rgba(92, 155, 219, 0.28);
+  border-radius: 4px;
+  background: rgba(14, 39, 72, 0.55);
+  color: #a9d6fb;
+  font-family: "Cascadia Code", Consolas, monospace;
+  font-size: 12px;
+}
+
+.mgmt-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid rgba(91, 182, 152, 0.4);
+  border-radius: 4px;
+  background: rgba(35, 118, 92, 0.22);
+  color: #9ee5cc;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.mgmt-tag.is-off {
+  border-color: rgba(135, 150, 168, 0.35);
+  background: rgba(75, 88, 106, 0.26);
+  color: #a6b5c5;
+}
+
+.mgmt-tag.is-warn {
+  border-color: rgba(224, 165, 87, 0.45);
+  background: rgba(150, 96, 32, 0.24);
+  color: #f2ce97;
+}
+
+.mgmt-tag.is-info {
+  border-color: rgba(92, 155, 219, 0.4);
+  background: rgba(40, 95, 158, 0.24);
+  color: #a9d6fb;
+}
+
+.mgmt-empty,
+.mgmt-loading {
+  padding: 26px 0;
+  color: #829db9;
+  font-size: 13px;
+  text-align: center;
+}
+
+.mgmt-footer {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: 46px;
+  padding: 0 16px;
+  border-top: 1px solid rgba(84, 135, 190, 0.16);
+  background: rgba(5, 20, 42, 0.24);
+}
+
+.mgmt-form-tip {
+  margin: -2px 0 16px;
+  color: #829eba;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.mgmt-form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 18px;
+}
+
+.mgmt-tree-node {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 13px;
+  color: #cfe1f2;
+}
+
+.mgmt-tree-node .node-route {
+  color: #7898b8;
+  font-family: "Cascadia Code", Consolas, monospace;
+  font-size: 11px;
+}
+
+.mgmt-tree-node .node-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 8px;
+}
+
+.mgmt-check-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+
+.mgmt-check-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #c5d9ec;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.mgmt-check-item input {
+  accent-color: #58b7ff;
+}
+
+.mgmt-permission-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+
+.mgmt-permission-group h4 {
+  margin: 0 0 8px;
+  color: #8fb0ce;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.6px;
+}
+
+.mgmt-assign-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 20px;
+  max-height: 58vh;
+}
+
+.mgmt-assign-column {
+  min-width: 0;
+  overflow: auto;
+  padding: 12px;
+  border: 1px solid rgba(84, 135, 190, 0.22);
+  border-radius: 8px;
+  background: rgba(4, 14, 29, 0.48);
+}
+
+.mgmt-assign-column h3 {
+  margin: 0 0 10px;
+  color: #cfe4f7;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.mgmt-assign-column .el-tree {
+  --el-tree-node-hover-bg-color: rgba(57, 125, 198, 0.16);
+  background: transparent;
+  color: #cfe1f2;
+}
+
+html.dark .mgmt-dialog {
+  --el-color-primary: #4fc3ff;
+  --el-color-primary-light-3: #7dd4ff;
+  --el-color-primary-light-5: #318fdc;
+  --el-color-primary-light-7: #1d6eb8;
+  --el-color-primary-light-8: #165b99;
+  --el-color-primary-light-9: #0f3c69;
+  --el-color-primary-dark-2: #2b95e4;
+  --el-bg-color: #07152b;
+  --el-bg-color-overlay: #07152b;
+  --el-text-color-primary: #e8f3ff;
+  --el-text-color-regular: #c5d9ec;
+  --el-text-color-secondary: #8ea9c5;
+  --el-text-color-placeholder: #617f9e;
+  --el-border-color: rgba(86, 155, 224, 0.34);
+  --el-border-color-light: rgba(86, 155, 224, 0.24);
+  --el-border-color-lighter: rgba(86, 155, 224, 0.16);
+  --el-fill-color-blank: rgba(4, 15, 33, 0.66);
+  --el-fill-color-light: rgba(36, 91, 151, 0.25);
+}
+
+.el-dialog.mgmt-dialog,
+.mgmt-dialog .el-dialog {
+  overflow: hidden;
+  border: 1px solid rgba(92, 160, 230, 0.4);
+  border-radius: 14px;
+  background:
+    radial-gradient(90% 80% at 100% 0%, rgba(41, 110, 190, 0.18), transparent 60%),
+    linear-gradient(180deg, rgba(8, 27, 55, 0.99), rgba(4, 13, 29, 0.99));
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.62), 0 0 38px rgba(42, 124, 222, 0.14);
+}
+
+.el-dialog.mgmt-dialog .el-dialog__header,
+.mgmt-dialog .el-dialog .el-dialog__header {
+  margin-right: 0;
+  padding: 17px 22px 15px;
+  border-bottom: 1px solid rgba(86, 146, 210, 0.2);
+  background: linear-gradient(90deg, rgba(20, 58, 107, 0.36), rgba(8, 25, 51, 0.08));
+}
+
+.el-dialog.mgmt-dialog .el-dialog__title,
+.mgmt-dialog .el-dialog .el-dialog__title {
+  position: relative;
+  padding-left: 14px;
+  color: #f0f8ff;
+  font-size: 17px;
+  letter-spacing: 1px;
+}
+
+.el-dialog.mgmt-dialog .el-dialog__title::before,
+.mgmt-dialog .el-dialog .el-dialog__title::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 4px;
+  height: 18px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #a4ecff, #2f8fe0);
+  box-shadow: 0 0 10px rgba(79, 195, 255, 0.6);
+  transform: translateY(-50%);
+}
+
+.el-dialog.mgmt-dialog .el-dialog__headerbtn,
+.mgmt-dialog .el-dialog .el-dialog__headerbtn {
+  top: 7px;
+  right: 7px;
+  width: 38px;
+  height: 38px;
+  border-radius: 8px;
+  color: #8eb4d8;
+}
+
+.el-dialog.mgmt-dialog .el-dialog__headerbtn:hover,
+.mgmt-dialog .el-dialog .el-dialog__headerbtn:hover {
+  background: rgba(70, 144, 220, 0.14);
+  color: #ffffff;
+}
+
+.el-dialog.mgmt-dialog .el-dialog__body,
+.mgmt-dialog .el-dialog .el-dialog__body {
+  max-height: 72vh;
+  overflow-y: auto;
+  padding: 18px 22px 20px;
+}
+
+.el-dialog.mgmt-dialog .el-dialog__footer,
+.mgmt-dialog .el-dialog .el-dialog__footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 14px 22px 18px;
+  border-top: 1px solid rgba(85, 141, 199, 0.18);
+}
+
+.el-dialog.mgmt-dialog .el-dialog__footer .el-button + .el-button,
+.mgmt-dialog .el-dialog .el-dialog__footer .el-button + .el-button {
+  margin-left: 0;
+}
+
+.mgmt-dialog .el-form-item__label {
+  color: #9cb6cf;
+}
+
+.mgmt-dialog .el-input-number,
+.mgmt-dialog .el-select {
+  width: 100%;
+}
+
+.mgmt-dialog .el-input__wrapper,
+.mgmt-dialog .el-select__wrapper,
+.mgmt-dialog .el-textarea__inner {
+  border-radius: 8px;
+  background-color: rgba(4, 15, 33, 0.66);
+  box-shadow: 0 0 0 1px rgba(83, 142, 202, 0.36) inset;
+}
+
+.mgmt-dialog .el-input__wrapper.is-focus,
+.mgmt-dialog .el-select__wrapper.is-focused {
+  box-shadow:
+    0 0 0 1px rgba(111, 194, 255, 0.9) inset,
+    0 0 14px rgba(42, 124, 222, 0.18);
+}
+
+.mgmt-dialog .el-input.is-disabled .el-input__wrapper,
+.mgmt-dialog .el-select__wrapper.is-disabled {
+  background-color: rgba(10, 27, 49, 0.58);
+  box-shadow: 0 0 0 1px rgba(86, 132, 180, 0.2) inset;
+}
+
+.mgmt-dialog .el-button {
+  height: 34px;
+  padding: 0 18px;
+  border-radius: 8px;
+  border-color: rgba(91, 150, 214, 0.36);
+  background: rgba(8, 27, 54, 0.72);
+  color: #b9d5ee;
+}
+
+.mgmt-dialog .el-button:hover {
+  border-color: rgba(126, 197, 255, 0.75);
+  background: rgba(25, 65, 112, 0.6);
+  color: #edf8ff;
+}
+
+.mgmt-dialog .el-button--primary {
+  border-color: rgba(113, 194, 255, 0.82);
+  background: linear-gradient(180deg, #2484d8, #155fae);
+  color: #f5faff;
+  box-shadow: 0 0 16px rgba(48, 140, 230, 0.25);
+}
+
+.mgmt-dialog .el-button--primary:hover,
+.mgmt-dialog .el-button--primary:focus {
+  border-color: rgba(145, 213, 255, 0.9);
+  background: linear-gradient(180deg, #3297ea, #1a6dc1);
+  color: #ffffff;
+  box-shadow: 0 0 20px rgba(48, 140, 230, 0.34);
+}
+
+.el-table__empty-text {
+  color: #7e98b4;
+}

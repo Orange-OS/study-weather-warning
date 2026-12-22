@@ -669,6 +669,12 @@ function go(routeName) {
   padding: 16px 22px 10px;
 }
 
+.panel-head::before,
+.panel-head::after {
+  content: none;
+  display: none;
+}
+
 .panel-title {
   display: flex;
   align-items: center;

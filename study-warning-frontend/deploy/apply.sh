@@ -68,7 +68,7 @@ docker ps --filter name=study-warning-web --format '{{.Names}} | {{.Status}} | {
 curl -s -o /dev/null -w 'GET /            %{http_code}  %{size_download} B\n' "http://127.0.0.1:$PORT/"
 curl -s -o /dev/null -w 'GET /assets/js   %{http_code}  %{size_download} B\n' "http://127.0.0.1:$PORT/assets/$HOST_JS"
 curl -s -o /dev/null -w 'GET /portal     %{http_code}  %{size_download} B\n' "http://127.0.0.1:$PORT/portal"
-curl -s -o /dev/null -w 'GET /system/color-scales %{http_code}  %{size_download} B\n' "http://127.0.0.1:$PORT/system/color-scales"
+curl -s -o /dev/null -w 'GET /admin/color-scales %{http_code}  %{size_download} B\n' "http://127.0.0.1:$PORT/admin/color-scales"
 curl -s -o /dev/null -w 'GET /weather-3d  %{http_code}  %{size_download} B\n' "http://127.0.0.1:$PORT/weather-3d"
 curl -s -o /dev/null -w 'GET /cesium-worker %{http_code}  %{size_download} B\n' "http://127.0.0.1:$PORT/cesium-assets/Workers/createBoxGeometry.js"
 # head 读够就关管道，curl 会拿到 SIGPIPE 并以 23(Write error) 退出；

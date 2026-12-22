@@ -22,7 +22,7 @@ param(
 # 关键步骤各自检查 $LASTEXITCODE 并显式抛错。
 $ErrorActionPreference = "Continue"
 $root = Split-Path -Parent $PSScriptRoot
-$jar = Join-Path $root "target\$JarName"
+$jar = Join-Path $root "study-warning-app\target\$JarName"
 
 function Invoke-Remote([string]$script) {
     $b64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($script))

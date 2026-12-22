@@ -1,4 +1,4 @@
-/* 色卡管理页：置于系统管理壳层右侧，沿用大屏配色变量与 .cs-* 编辑器样式 */
+/* 色卡管理页：嵌入后台内容区，沿用大屏配色变量与 .cs-* 编辑器样式 */
 .color-scale-page {
   min-width: 0;
   color: var(--text);
@@ -69,21 +69,21 @@
   align-items: start;
 }
 
-.admin-side,
-.admin-main {
+.cs-side,
+.cs-main {
   border: 1px solid rgba(94, 234, 212, .16);
   border-radius: 12px;
   background: linear-gradient(180deg, rgba(10, 28, 42, .9), rgba(7, 19, 29, .86));
   box-shadow: 0 16px 44px rgba(0, 0, 0, .35);
 }
 
-.admin-side {
+.cs-side {
   padding: 10px;
   position: sticky;
   top: 0;
 }
 
-.admin-side-h {
+.cs-side-h {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -95,7 +95,7 @@
   margin-bottom: 7px;
 }
 
-.admin-side-count {
+.cs-side-count {
   font-size: 10px;
   color: var(--dim);
 }
@@ -157,12 +157,12 @@
   color: #fbbf24;
 }
 
-.admin-main {
+.cs-main {
   padding: 18px 22px 16px;
   min-width: 0;
 }
 
-.admin-main-head {
+.cs-main-head {
   display: flex;
   align-items: flex-start;
   gap: 16px;
@@ -191,7 +191,6 @@
 }
 
 .am-status {
-  margin-left: auto;
   flex: none;
   padding: 3px 9px;
   border-radius: 10px;
@@ -199,6 +198,18 @@
   color: #8ef0dd;
   border: 1px solid rgba(45, 212, 191, .28);
   background: rgba(45, 212, 191, .08);
+}
+
+.am-head-tools {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-left: auto;
+  flex: none;
+}
+
+.am-head-tools .el-button {
+  margin-left: 0;
 }
 
 .am-status.dirty {
@@ -265,7 +276,7 @@
     grid-template-columns: 1fr;
   }
 
-  .admin-side {
+  .cs-side {
     position: static;
   }
 }
