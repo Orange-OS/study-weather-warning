@@ -1,6 +1,6 @@
 # study-warning-backend
 
-Spring 自带定时任务（`@Scheduled`）定时抓取天气数据并落库的后端服务，对外提供只读查询接口。
+Spring 自带定时任务（`@Scheduled`）定时抓取天气数据并落库，并通过 Sa-Token 提供登录、角色、菜单和权限管理的后端工程。
 
 > 工作区总览见上级 [`../README.md`](../README.md)；前端大屏在 [`../study-warning-frontend`](../study-warning-frontend)。
 
@@ -13,6 +13,8 @@ Spring 自带定时任务（`@Scheduled`）定时抓取天气数据并落库的�
 | MyBatis-Plus | 3.5.12 | 内置 `ON DUPLICATE KEY UPDATE` 幂等写入 |
 | MySQL | 5.7.41 | 库名 `weather_warning` |
 | HTTP 客户端 | Spring `RestTemplate` | 不引入第三方 HTTP 库 |
+| Sa-Token | 1.40.0 | 登录态与接口权限校验 |
+| Spring Security Crypto | 5.7.x | 仅用于 BCrypt 密码摘要，不启用 Security 过滤器链 |
 
 ## 数据源
 
@@ -41,20 +43,23 @@ GET https://api.open-meteo.com/v1/forecast
 | `weather_daily` | 逐日预报 | `uk_loc_date (location_code, forecast_date)` |
 | `weather_grid_source` | **网格数据源 + 抓取配置**（地址/要素/步长/调度） | `uk_source_code (source_code)` |
 | `weather_grid_file` | 网格文件台账（同起报多时效多要素合并为一个文件） | `uk_source_init (source_id, init_time)` |
+| `sys_user` / `sys_role` | 登录账号与角色 | `username` / `code` |
+| `sys_menu` / `sys_permission` | 导航菜单与按钮/接口权限定义 | `code`、`(scope, route_name)` |
+| `sys_user_role` / `sys_role_menu` / `sys_role_permission` | 用户、角色、菜单、权限之间的关系 | 联合主键 |
 
 > 原先的 `weather_grid` / `weather_grid_forecast` 两张表已随格点场下线移除（2026-12-15），
 > `schema.sql` 不再建这两张表；线上如需清理：
 > `DROP TABLE IF EXISTS weather_grid_forecast; DROP TABLE IF EXISTS weather_grid;`
 
-**MySQL 全部 SQL 的唯一入口**：[`src/main/resources/db/init-all.sql`](src/main/resources/db/init-all.sql)
-一次跑完建库 + 建表（5 张）+ 网格数据源预置 + 22 个采集点位（含省直管辛集市）+ 历史非整点档清理，幂等可重复执行。
+**MySQL 全部 SQL 的唯一入口**：[`study-warning-app/src/main/resources/db/init-all.sql`](study-warning-app/src/main/resources/db/init-all.sql)
+一次跑完建库 + 全部建表 + 基础角色/菜单/权限与初始管理员预置 + 网格数据源预置 + 22 个采集点位（含省直管辛集市）+ 历史非整点档清理，幂等可重复执行。
 
 ```bash
-mysql -uroot -p123456 --default-character-set=utf8mb4 < src/main/resources/db/init-all.sql
+mysql -uroot -p123456 --default-character-set=utf8mb4 < study-warning-app/src/main/resources/db/init-all.sql
 ```
 
-按用途拆开的同内容文件（单独执行某一段时用）：`db/schema.sql`（建库建表 + 预置）、
-`db/init-shijiazhuang.sql`（22 个点位）、`db/cleanup-non-hourly-current.sql`（清历史非整点档）。
+按用途拆开的同内容文件在 `study-warning-app/src/main/resources/db/` 下（单独执行某一段时用）：`schema.sql`（建库建表 + 预置）、
+`init-shijiazhuang.sql`（22 个点位）、`cleanup-non-hourly-current.sql`（清历史非整点档）。
 
 > 改 SQL 的硬性要求（见根目录 [AGENTS.md](../AGENTS.md)）：新 SQL 一律并进 `init-all.sql`，
 > 同时同步对应拆分文件，两处内容必须一致；不允许新增第四个 `*.sql` 让人自己判断执行顺序。
@@ -440,8 +445,24 @@ weather:
 
 ```bash
 mvn clean package -DskipTests
-java -jar target/study-weather-warning-1.0.0.jar
+java -jar study-warning-app/target/study-weather-warning-1.0.0.jar
 ```
+
+工程分为两个 Maven 模块：
+
+- `study-warning-base`：Sa-Token 登录与账号状态校验、用户/角色/菜单/权限管理接口、BCrypt 密码工具和统一异常处理。
+- `study-warning-app`：已有天气抓取、查询、网格与色卡业务，以及启动类和 `application.yml`、SQL 资源。
+
+## 登录与权限
+
+- 初始账号 `admin / Admin@123456`，首次登录必须改密；`init-all.sql` 使用 `INSERT IGNORE`，重复执行不会重置已修改的密码。
+- 除 `POST /api/auth/login` 外，所有接口都要求登录。未登录或令牌失效返回 401，缺少权限返回 403，首次登录未改密时只允许访问 `me`、改密和退出。
+- 令牌放在 `Authorization: Bearer <token>`，不读写 Cookie。普通登录默认 8 小时，勾选“记住登录状态”为 7 天。
+- 会话默认保存在单实例内存中，后端重启后需要重新登录；部署多个实例前应改用 Redis 会话存储。
+- 菜单（`sys_menu`）只控制导航与页面准入，权限（`sys_permission`）才控制按钮和接口；角色需要分别授权。超级管理员拥有通配权限，不受权限停用/删除影响，且始终保留一个启用的超级管理员由服务层保护。
+- 菜单作用域分 `ADMIN`（后台）和 `SCREEN`（门户大屏入口）；色卡管理已并入后台菜单。`SCREEN` 是不分组的平铺入口，允许 `route_name` 为空表示待接入大屏；绑定 `dashboard` 的入口同时控制 `/dashboard` 的页面准入。
+- 当前验证接口：`POST /api/auth/login`、`POST /api/auth/logout`、`GET /api/auth/me`、`PUT /api/auth/password`；用户、角色、菜单、权限管理接口位于 `/api/system/**`。
+- 登录失败按“账号 + 来源地址”在内存中限流，达到 5 次后短时间返回 429；登录错误不区分账号不存在、密码错误或账号停用。
 
 ## 部署
 

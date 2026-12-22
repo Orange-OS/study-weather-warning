@@ -3,7 +3,7 @@
 气象数据采集与监测大屏 —— 前后端分离的工作区。
 
 > **动手前先读 [AGENTS.md](AGENTS.md)**：MySQL 的 SQL 一律并入
-> `study-warning-backend/src/main/resources/db/init-all.sql` 单一入口，不得拆成多份分步执行。
+> `study-warning-backend/study-warning-app/src/main/resources/db/init-all.sql` 单一入口，不得拆成多份分步执行。
 
 ```
 study-weather-warning/
@@ -44,11 +44,15 @@ study-warning-frontend  大屏（MapLibre 地图 + 实况/预报面板）
 
 ```powershell
 cd study-warning-backend
+mysql -uroot -p123456 --default-character-set=utf8mb4 < study-warning-app/src/main/resources/db/init-all.sql
 mvn clean package -DskipTests
-java -jar target/study-weather-warning-1.0.0.jar
+java -jar study-warning-app/target/study-weather-warning-1.0.0.jar
 ```
 
-- 接口：`http://127.0.0.1:8081/api/weather/current?locationCode=130125`
+- 后端分为 `study-warning-base`（Sa-Token 登录与用户/角色/菜单/权限）和 `study-warning-app`（天气业务与启动装配）两个模块。
+- 初始管理员：`admin / Admin@123456`，首次登录必须改密；重复执行初始化脚本不会覆盖已修改的密码。
+- 所有页面与接口都需要登录，唯一匿名接口是 `POST /api/auth/login`；大屏展示登录后即可访问，后台管理页还需要角色授予菜单和权限。
+- 接口：`http://127.0.0.1:8081/api/weather/current?locationCode=130125`（需带 `Authorization: Bearer <token>`）
 - 数据库连接、点位来源与表结构见 [study-warning-backend/README.md](study-warning-backend/README.md)
 
 ### 前端
@@ -81,6 +85,8 @@ powershell -ExecutionPolicy Bypass -File .\deploy\release.ps1
 
 一键发布做的事：`mvn package` → 上传 jar 与 docker-compose.yaml → `docker compose up -d weather-warning`（镜像固定不重建）。
 完整步骤与运维命令见 [study-warning-backend/deploy/README.md](study-warning-backend/deploy/README.md)。
+
+> 先执行新版 `init-all.sql`，再连续发布新后端与新前端；旧前端没有登录令牌，独立访问新后端会得到 401。
 
 ### 前端
 

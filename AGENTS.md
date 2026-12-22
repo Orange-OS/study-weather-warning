@@ -7,7 +7,7 @@
 
 ## 1. MySQL 的 SQL 只有一个入口：`db/init-all.sql`
 
-位置：`study-warning-backend/src/main/resources/db/init-all.sql`
+位置：`study-warning-backend/study-warning-app/src/main/resources/db/init-all.sql`
 
 **本项目所有 MySQL 的 DDL / DML 都必须落在这一个文件里** —— 建库、建表、预置数据、
 采集点位、历史清理，一律不例外。不要为某个功能另建一个 `xxx.sql`，让使用者自己判断先跑哪个。
@@ -38,9 +38,9 @@
 文档、部署脚本、发布流程里出现的初始化命令**只能**是这一条：
 
 ```bash
-mysql -uroot -p123456 --default-character-set=utf8mb4 < db/init-all.sql
+mysql -uroot -p123456 --default-character-set=utf8mb4 < study-warning-backend/study-warning-app/src/main/resources/db/init-all.sql
 # 容器内
-docker exec -i study-mysql mysql -uroot -p123456 --default-character-set=utf8mb4 < db/init-all.sql
+docker exec -i study-mysql mysql -uroot -p123456 --default-character-set=utf8mb4 < study-warning-backend/study-warning-app/src/main/resources/db/init-all.sql
 ```
 
 不要再写成「先跑 schema.sql，再跑 init-shijiazhuang.sql」这种多文件分步。

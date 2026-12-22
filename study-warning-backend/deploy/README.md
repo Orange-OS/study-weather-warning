@@ -38,7 +38,7 @@ ssh -i ~/.ssh/study_vm7 root@192.168.1.8
 cd /opt/study-weather-warning
 docker exec -i study-mysql mysql -uroot -p123456 --default-character-set=utf8mb4 < db/init-all.sql
 docker exec study-mysql mysql -uroot -p123456 -e "use weather_warning; show tables; select count(*) from weather_location;"
-# 期望：weather_location / weather_current / weather_daily / weather_grid_source / weather_grid_file 五张表，点位 22 条
+# 期望：点位 22 条，并存在 sys_user / sys_role / sys_menu / sys_permission 及三张关联表；admin 账号已预置
 ```
 
 ### 1.2 上传文件（本地执行）
@@ -47,9 +47,9 @@ docker exec study-mysql mysql -uroot -p123456 -e "use weather_warning; show tabl
 $k = "$env:USERPROFILE\.ssh\study_vm7"
 $r = "root@192.168.1.8:/opt/study-weather-warning"
 ssh -i $k root@192.168.1.8 "mkdir -p /opt/study-weather-warning/docker/artifacts /opt/study-weather-warning/logs /opt/study-weather-warning/db"
-scp -i $k target/study-weather-warning-1.0.0.jar "$r/docker/artifacts/study-weather-warning.jar"
+scp -i $k study-warning-app/target/study-weather-warning-1.0.0.jar "$r/docker/artifacts/study-weather-warning.jar"
 scp -i $k deploy/Dockerfile deploy/docker-compose.yaml deploy/.env "$r/"
-scp -i $k src/main/resources/db/*.sql "$r/db/"
+scp -i $k study-warning-app/src/main/resources/db/*.sql "$r/db/"
 ```
 
 ### 1.3 构建运行镜像并启动（只做一次）
@@ -76,13 +76,17 @@ powershell -ExecutionPolicy Bypass -File .\deploy\release.ps1 -SkipBuild
 等价的纯手工操作：
 
 ```bash
-scp target/study-weather-warning-1.0.0.jar root@192.168.1.8:/opt/study-weather-warning/docker/artifacts/study-weather-warning.jar
+scp study-warning-app/target/study-weather-warning-1.0.0.jar root@192.168.1.8:/opt/study-weather-warning/docker/artifacts/study-weather-warning.jar
 scp deploy/docker-compose.yaml root@192.168.1.8:/opt/study-weather-warning/docker-compose.yaml
 ssh root@192.168.1.8 "cd /opt/study-weather-warning && docker compose up -d weather-warning"
 ```
 
 镜像 ID 不会变；`up -d` 只重建容器并应用 compose 里的环境变量（cron、数据源等），
 用 `restart` 不会重新注入环境变量。
+
+> 登录版本上线顺序：先在数据库执行新版 `init-all.sql`，再连续发布新后端与新前端。
+> 所有页面和接口改为默认登录保护，旧前端访问新后端会返回 401；初始账号为 `admin / Admin@123456`，首次登录必须改密。
+> 登录会话保存在后端进程内存中，重启容器后所有用户需要重新登录。
 
 ## 3. 挂载说明
 

@@ -45,7 +45,7 @@ powershell -ExecutionPolicy Bypass -File .\deploy\release.ps1 -KeepOld 5
 5. `docker compose up -d`（幂等）+ `nginx -t` + `nginx -s reload`
 6. 校验容器内 `/usr/share/nginx/html/assets/*.js` 与宿主机一致；不一致则 `up -d --force-recreate` 自愈
 7. 清理超出 `KeepOld` 的旧版本目录
-8. 校验：`GET /`、`GET /assets/*.js`、`GET /api/weather/current`
+8. 校验：`GET /`、`GET /assets/*.js`；`GET /api/weather/current` 未带令牌时返回 401 即说明后端登录保护已生效
 
 ### ⚠️ 为什么不能 `mv` 整个 html 目录
 
@@ -93,7 +93,7 @@ docker exec study-warning-web nginx -s reload
 | 路径 | 策略 | 原因 |
 |---|---|---|
 | `/index.html` | `no-store` | 替换包后立即生效 |
-| `/portal`、`/dashboard`、`/system/color-scales`、`/weather-3d` | 回退到 `/index.html`，继承 `no-store` | Vue Router History 路由直接访问与刷新 |
+| `/portal`、`/dashboard`、`/admin/color-scales`、`/weather-3d` | 回退到 `/index.html`，继承 `no-store` | Vue Router History 路由直接访问与刷新 |
 | `/assets/*.js、*.css` | `max-age=604800, immutable` | 文件名带 hash，可长缓存 |
 | `/cesium-assets/` | `max-age=86400` | Cesium 的 Worker 与静态资源不走打包指纹，不做长期不可变缓存 |
 | `/api/*` | 不缓存，反代后端 | 实时数据 |

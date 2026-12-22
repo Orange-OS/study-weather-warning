@@ -2,14 +2,14 @@
 
 石家庄市气象监测与预警大屏，**Vue 3 + Vite + MapLibre GL JS**，固定 1920×1080 等比缩放适配任意屏幕。
 
-当前入口为 `/login` 登录页与 `/portal` 业务门户，登录后从门户进入监测大屏、三维地图和系统管理；登录与门户暂不接后端接口，数据为设计稿口径的前端演示值。
+当前入口为 `/login` 登录页与 `/portal` 业务门户，登录由后端 Sa-Token 校验；除登录页外所有页面都要求登录，后台管理页还需要角色授予菜单和权限。
 
 ## 技术栈
 
 | 项 | 版本 | 用途 |
 |---|---|---|
 | Vue | 3.5 | 组合式 API（`<script setup>`），组件化拆分面板 |
-| Vue Router | 4.6 | History 路由：门户 `/portal`、大屏 `/dashboard`、系统管理 `/system/color-scales`、三维地图 `/weather-3d` |
+| Vue Router | 4.6 | History 路由：门户 `/portal`、大屏 `/dashboard`、后台色卡 `/admin/color-scales`、三维地图 `/weather-3d` |
 | Vite | 6 | 开发服务器 / 构建，`/api` 代理到后端 |
 | MapLibre GL JS | 4.7 | 中间地图、热力层、点位标注 |
 | CesiumJS | 1.148 | 独立三维气象页的卫星地球、区县面与站点图层 |
@@ -39,20 +39,21 @@ study-warning-frontend/
 ├── src/
 │   ├── main.js                 挂载点、路由安装、Cesium 资源根路径
 │   ├── App.vue                 RouterView 出口
-│   ├── router/index.js         登录页、门户、大屏、色卡与三维地图路由
-│   ├── views/LoginView.vue     登录页（前端校验、验证码、记住账号）
+│   ├── router/index.js         路由与登录/菜单/权限守卫
+│   ├── auth/                   令牌存储、会话状态、权限判断与回跳校验
+│   ├── views/LoginView.vue     登录页（调用后端登录、记住登录状态）
+│   ├── views/ChangePasswordView.vue 首次登录/被重置后的强制改密页
+│   ├── views/admin/            后台壳层、用户/角色/菜单/权限与色卡管理页
 │   ├── views/PortalPage.vue    业务门户（顶栏 + 大屏入口 + 业务模块 + 状态栏）
-│   ├── views/system/SystemLayout.vue   系统管理壳层（左侧菜单树 + 右侧页面）
-│   ├── views/system/ColorScalePage.vue 色卡管理页
-│   ├── config/systemMenu.js    系统管理两级菜单树配置
 │   ├── composables/useConsoleStage.js  1920×1080 等比舞台
 │   ├── views/DashboardView.vue 大屏骨架 + 60s 轮询
 │   ├── cesium/                 Cesium 三维地图页与场景代码
-│   ├── api/weather.js          后端接口封装（失败回退快照）
+│   ├── api/http.js             统一请求封装：Bearer 令牌、401 跳转与错误解析
+│   ├── api/auth.js / system.js 认证与系统管理接口
+│   ├── api/weather.js          天气接口封装（失败回退快照）
 │   ├── data/mock.js            快照数据（点位/逐档统计/7 日预报/市域轮廓）
 │   ├── utils/format.js         温度色阶、正负号、均值
 │   ├── styles/main.css         全局样式（设计系统、面板、地图叠加层）
-│   ├── styles/system.css       系统管理壳层与菜单树样式
 │   └── components/
 │       ├── HeaderBar.vue       标题 / 指标胶囊 / 实时时钟
 │       ├── KpiPanel.vue        全市实况四指标（由点位数据计算）
@@ -86,11 +87,13 @@ npm run dev
 
 ### 登录页与业务门户
 
-- `/login` 为系统入口：账号 / 密码 / 验证码前端校验（默认验证码 `7K2D`，点击可刷新），支持密码显隐与「记住登录状态」；
-  校验通过后将演示用户写入 `sessionStorage`（勾选记住时同时写入 `localStorage`），并跳转 `/portal`
+- `/login` 为系统入口：账号 / 密码由后端校验，支持密码显隐与「记住登录状态」；登录成功后令牌按选项存 `sessionStorage`（记住时为 `localStorage`），首次登录或密码被重置时强制进入 `/change-password`
+- 路由守卫在进入页面前调用 `GET /api/auth/me`，未登录跳登录页、已被禁用或令牌失效统一清理登录态，缺少菜单或权限跳 `/403`
+- 后台侧栏由 `/api/auth/me` 返回的菜单树生成，按钮按当前权限集合显示；菜单列被停用时只在页面刷新/重新拉取当前用户后变化
+- 门户“大屏中心”卡片由 `SCREEN` 作用域的菜单生成：名称、图标、排序、启停和角色可见性都在“菜单管理 → 大屏菜单”中配置；无路由的入口作为待接入卡片展示。`dashboard` 路由同时要求当前账号拥有对应的大屏菜单。
 - `/portal` 是系统导航页，按方案三设计稿布局：顶栏为局徽 / 系统名 / 主导航 / 天气 / 实时时钟 / 用户，
   中部为系统标题与四个大屏入口，下部为两行八列业务模块，底部为运行状态与版本栏
-- 门户跳转：三张大屏中「气象监测大屏」进入 `/dashboard`，业务模块中「系统设置」进入 `/system`；
+- 门户跳转：三张大屏中「气象监测大屏」进入 `/dashboard`，业务模块中「色卡管理」进入 `/admin/color-scales`；
   预警指挥大屏、气象服务大屏、新增大屏和其余业务模块暂以提示告知「将在后续阶段接入」
 - 顶栏「监测预警」同样进入 `/dashboard`，其余主导航项与「全部模块」暂时只给提示
 - 两页均为平面满幅：门户按「窗口宽 ÷ 1920、窗口高 ÷ 1080」分别拉伸，非 16:9 窗口也铺满且无黑边；
@@ -109,12 +112,11 @@ npm run dev
 
 头部右侧「返回后台」按钮固定通过 Vue Router 进入 `/portal` 系统导航页，不再使用来源页或浏览器历史回退。
 
-### 系统管理
+### 色卡管理
 
-- `/system` 为系统管理壳层：顶部为系统管理标题栏，左侧为菜单树，右侧为当前菜单页面
-- 左侧菜单采用两级结构：一级“系统配置”负责展开/收起，二级“色卡管理”进入 `/system/color-scales`
-- 色卡管理保留按要素编辑、实时预览、校验与保存；旧地址 `/color-scales`、`/admin`、`/admin/index.html`
-  重定向到 `/system/color-scales` 并保留 `element` 查询参数
+- 色卡管理已并入后台菜单，路径为 `/admin/color-scales`，位于后台壳层内容区；左侧功能目录由页面自身按要素展示
+- 保留按要素编辑、实时预览、校验与保存；旧地址 `/color-scales`、`/system`、`/system/color-scales`
+  重定向到 `/admin/color-scales` 并保留 `element` 查询参数
 
 ### Cesium 三维地图页
 
@@ -131,11 +133,10 @@ npm run dev
 | `/login` | 登录页（系统入口） | 路由懒加载 |
 | `/portal` | 业务门户 | 路由懒加载 |
 | `/dashboard` | 气象监测预警大屏 | 首屏加载 |
-| `/system` | 系统管理壳层 | 路由懒加载 |
-| `/system/color-scales`、`/system/color-scales?element=windSpeed` | 色卡管理 | 路由懒加载 |
+| `/admin/color-scales`、`/admin/color-scales?element=windSpeed` | 色卡管理（后台菜单） | 路由懒加载 |
 | `/weather-3d` | 三维气象地图 | 路由懒加载 |
 
-路由使用 HTML5 History；直接访问上述路径时由 Nginx 回退到 `index.html`。根路径 `/` 会重定向到 `/login`，`/system` 会进入 `/system/color-scales`；旧入口 `/color-scales`、`/admin`、`/admin/index.html` 重定向到色卡管理，`/cesium` 及其 `index.html` 重定向到 `/weather-3d`。
+路由使用 HTML5 History；直接访问上述路径时由 Nginx 回退到 `index.html`。根路径 `/` 会重定向到 `/login`；旧入口 `/color-scales`、`/system`、`/system/color-scales` 重定向到 `/admin/color-scales`，`/cesium` 及其 `index.html` 重定向到 `/weather-3d`。
 
 ## 数据对接
 
