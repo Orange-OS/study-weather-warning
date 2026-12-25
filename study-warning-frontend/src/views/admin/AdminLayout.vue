@@ -3,21 +3,14 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { RouterView, useRoute, useRouter } from 'vue-router'
 import ConsoleIcon from '../../components/console/ConsoleIcon.vue'
 import MenuNav from '../../components/console/MenuNav.vue'
-import WeatherIcon from '../../components/WeatherIcon.vue'
-import { useConsoleStage } from '../../composables/useConsoleStage'
-import { ensureWorkbenchData, useWorkbenchData } from '../../composables/useWorkbenchData'
+import { notify } from '../../composables/useNotice'
 import { authState, logout } from '../../auth/session'
 import { confirmLogout } from '../../auth/logoutFlow'
 import adminBg from '../../assets/images/admin-bg.png'
 
 const route = useRoute()
 const router = useRouter()
-const { scale, stageWidth, stageHeight } = useConsoleStage()
-const { weather, searchStations } = useWorkbenchData()
 const session = authState()
-
-// 后台与工作台共用同一份实况快照，进入后台即开始加载
-ensureWorkbenchData()
 
 /* ── 当前标题 / 菜单高亮 ─────────────────────────────────── */
 
@@ -28,18 +21,8 @@ const userRole = computed(() => {
 })
 const adminMenus = computed(() => session.menus.filter((node) => node.scope === 'ADMIN'))
 
-function flattenMenuPages(nodes, result = []) {
-  ;(nodes || []).forEach((node) => {
-    if (node.routeName && node.enabled !== 0) result.push(node)
-    if (node.children?.length) flattenMenuPages(node.children, result)
-  })
-  return result
-}
-
 const heading = computed(() => route.meta.heading || '工作台')
-const subtitle = computed(() => String(route.meta.subtitle || '').replace('{user}', userName.value))
 const currentRouteName = computed(() => String(route.name || ''))
-const searchableMenus = computed(() => flattenMenuPages(adminMenus.value))
 
 function openMenu(item) {
   if (item.routeName && route.name !== item.routeName) router.push({ name: item.routeName })
@@ -72,103 +55,45 @@ const timeText = computed(
   () => `${pad2(now.value.getHours())}:${pad2(now.value.getMinutes())}:${pad2(now.value.getSeconds())}`
 )
 
-/* ── 顶部搜索 ─────────────────────────────────────────────── */
+/* ── 用户菜单 ─────────────────────────────────────────────── */
 
-const keyword = ref('')
-const searchOpen = ref(false)
-const searchWrapRef = ref(null)
-const searchInputRef = ref(null)
 const userMenuOpen = ref(false)
 const userMenuRef = ref(null)
 
 function toggleUserMenu() {
   userMenuOpen.value = !userMenuOpen.value
-  if (userMenuOpen.value) searchOpen.value = false
 }
 
-const menuResults = computed(() => {
-  const kw = keyword.value.trim()
-  if (!kw) return []
-  return searchableMenus.value.filter((item) => item.name.includes(kw)).map((item) => ({
-    type: 'menu',
-    key: `menu-${item.id}`,
-    label: item.name,
-    sub: '后台菜单',
-    routeName: item.routeName
-  }))
+/* ── 面包屑：按菜单树回溯当前页面的层级 ───────────────────── */
+
+function findMenuTrail(nodes, routeName, trail = []) {
+  for (const node of nodes || []) {
+    const path = [...trail, node]
+    if (node.routeName === routeName) return path
+    if (node.children?.length) {
+      const found = findMenuTrail(node.children, routeName, path)
+      if (found) return found
+    }
+  }
+  return null
+}
+
+const breadcrumb = computed(() => {
+  const trail = findMenuTrail(adminMenus.value, currentRouteName.value)
+  if (trail?.length) return trail
+  return [{ id: `crumb-${currentRouteName.value}`, name: heading.value }]
 })
-
-const stationResults = computed(() => {
-  const kw = keyword.value.trim()
-  if (!kw) return []
-  return searchStations.value
-    .filter(
-      (station) =>
-        station.label.includes(kw) || station.sub.includes(kw) || String(station.code).includes(kw)
-    )
-    .slice(0, 5)
-    .map((station) => ({
-      type: 'station',
-      key: `station-${station.code}`,
-      label: station.label,
-      sub: `${station.sub} · ${station.code}`
-    }))
-})
-
-const searchResults = computed(() => [...menuResults.value, ...stationResults.value])
-
-function selectResult(result) {
-  keyword.value = ''
-  searchOpen.value = false
-  if (result.type === 'menu') router.push({ name: result.routeName })
-  else router.push({ name: 'admin-stations', query: { code: result.key.replace('station-', '') } })
-}
-
-function submitSearch() {
-  const first = searchResults.value[0]
-  if (first) selectResult(first)
-  else if (keyword.value.trim()) notify(`未找到「${keyword.value.trim()}」相关内容`)
-}
-
-function closeSearch() {
-  searchOpen.value = false
-  searchInputRef.value?.blur()
-}
 
 function onKeydown(event) {
   if (event.key === 'Escape' && userMenuOpen.value) {
     userMenuOpen.value = false
-    return
-  }
-  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
-    event.preventDefault()
-    userMenuOpen.value = false
-    searchInputRef.value?.focus()
-    searchInputRef.value?.select()
-    if (keyword.value.trim()) searchOpen.value = true
   }
 }
 
 function onDocumentMouseDown(event) {
-  if (searchOpen.value && searchWrapRef.value && !searchWrapRef.value.contains(event.target)) {
-    searchOpen.value = false
-  }
   if (userMenuOpen.value && userMenuRef.value && !userMenuRef.value.contains(event.target)) {
     userMenuOpen.value = false
   }
-}
-
-/* ── 提示 ─────────────────────────────────────────────────── */
-
-const toast = ref('')
-let toastTimer = null
-
-function notify(message) {
-  toast.value = message
-  window.clearTimeout(toastTimer)
-  toastTimer = window.setTimeout(() => {
-    toast.value = ''
-  }, 2400)
 }
 
 function onBell() {
@@ -176,6 +101,8 @@ function onBell() {
 }
 
 onMounted(() => {
+  // 后台切到浅色主题：body 上的类让传送到 body 的 Element Plus 浮层（下拉、日期等）一起变浅
+  document.body.classList.add('admin-light')
   clockTimer = window.setInterval(() => {
     now.value = new Date()
   }, 1000)
@@ -184,8 +111,8 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  document.body.classList.remove('admin-light')
   window.clearInterval(clockTimer)
-  window.clearTimeout(toastTimer)
   window.removeEventListener('keydown', onKeydown)
   document.removeEventListener('mousedown', onDocumentMouseDown)
 })
@@ -193,14 +120,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="admin-page" translate="no">
-    <div
-      class="admin-stage"
-      :style="{
-        width: `${stageWidth}px`,
-        height: `${stageHeight}px`,
-        transform: `translate(-50%, -50%) scale(${scale})`
-      }"
-    >
+    <div class="admin-stage">
       <img class="admin-bg" :src="adminBg" alt="" aria-hidden="true" />
       <div class="admin-scrim" aria-hidden="true"></div>
 
@@ -219,11 +139,6 @@ onBeforeUnmount(() => {
               <b>石家庄市气象局</b>
               <span>SHIJIAZHUANG METEOROLOGICAL BUREAU</span>
             </div>
-          </div>
-
-          <div class="side-title">
-            <h2>气象监测后台</h2>
-            <span>METEOROLOGICAL MONITORING</span>
           </div>
 
           <nav class="side-nav" aria-label="后台菜单">
@@ -252,26 +167,41 @@ onBeforeUnmount(() => {
 
         <div class="admin-main">
           <header class="admin-header">
-            <div class="head-title">
-              <h1>{{ heading }}</h1>
-              <p>{{ subtitle }}</p>
-            </div>
+            <nav class="head-crumb" aria-label="面包屑">
+              <button
+                type="button"
+                class="crumb-link"
+                @click="router.push({ name: 'admin-workbench' })"
+              >
+                首页
+              </button>
+              <template v-for="(item, index) in breadcrumb" :key="item.id || item.name">
+                <ConsoleIcon
+                  class="crumb-sep"
+                  name="chevron-right"
+                  :size="12"
+                  :stroke-width="1.8"
+                  aria-hidden="true"
+                />
+                <button
+                  v-if="item.routeName && index < breadcrumb.length - 1"
+                  type="button"
+                  class="crumb-link"
+                  @click="router.push({ name: item.routeName })"
+                >
+                  {{ item.name }}
+                </button>
+                <span
+                  v-else
+                  class="crumb-current"
+                  :aria-current="index === breadcrumb.length - 1 ? 'page' : undefined"
+                >
+                  {{ item.name }}
+                </span>
+              </template>
+            </nav>
 
             <div class="head-tools">
-              <div class="tool-weather" :title="`湿度 ${weather.humidity}%`">
-                <WeatherIcon :type="weather.text" :size="38" />
-                <div class="weather-copy">
-                  <div class="weather-line">
-                    <b>{{ weather.city }}</b>
-                    <span>{{ weather.text }}</span>
-                    <strong>{{ Math.round(weather.temp) }}°C</strong>
-                  </div>
-                  <div class="weather-sub">
-                    湿度 {{ weather.humidity }}%　风速 {{ weather.windSpeed }}m/s　{{ weather.windDir }}
-                  </div>
-                </div>
-              </div>
-
               <div ref="userMenuRef" class="tool-user-wrap">
                 <button
                   class="tool-user"
@@ -318,80 +248,39 @@ onBeforeUnmount(() => {
             </div>
           </header>
 
-          <div ref="searchWrapRef" class="admin-search-row">
-            <label class="admin-search">
-              <ConsoleIcon name="search" :size="17" :stroke-width="1.6" />
-              <input
-                ref="searchInputRef"
-                v-model="keyword"
-                type="text"
-                name="admin-search"
-                autocomplete="off"
-                placeholder="搜索站点、菜单、功能..."
-                aria-label="搜索站点、菜单、功能"
-                @focus="searchOpen = !!keyword.trim()"
-                @input="searchOpen = true"
-                @keydown.enter.prevent="submitSearch"
-                @keydown.esc.prevent="closeSearch"
-              />
-              <kbd>Ctrl + K</kbd>
-            </label>
-
-            <div v-if="searchOpen && keyword.trim()" class="search-drop" role="listbox">
-              <button
-                v-for="result in searchResults"
-                :key="result.key"
-                type="button"
-                class="search-item"
-                role="option"
-                @click="selectResult(result)"
-              >
-                <ConsoleIcon
-                  :name="result.type === 'menu' ? 'grid' : 'pin'"
-                  :size="15"
-                  :stroke-width="1.5"
-                />
-                <b>{{ result.label }}</b>
-                <span>{{ result.sub }}</span>
-              </button>
-              <p v-if="!searchResults.length" class="search-empty">未找到相关内容</p>
-            </div>
-          </div>
-
           <div class="admin-route">
             <RouterView />
           </div>
         </div>
       </div>
-
-      <div v-if="toast" class="admin-toast" role="status">{{ toast }}</div>
     </div>
   </div>
 </template>
 
 <style scoped>
 .admin-page {
-  --console-accent: #4fc3ff;
-  --console-line: rgba(78, 146, 214, 0.32);
-  --console-line-strong: rgba(96, 178, 250, 0.6);
-  --console-text: #dcebfa;
-  --console-muted: #8fa9c4;
+  --console-accent: #2563eb;
+  --console-line: #d7e1ee;
+  --console-line-strong: #b9cbe0;
+  --console-text: #1e2a3a;
+  --console-muted: #64748b;
   font-family: "MiSans", "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
   position: fixed;
   inset: 0;
   overflow: hidden;
   color: var(--console-text);
-  background: #050c1a;
+  background: #eef3f9;
 }
 
 .admin-stage {
   position: absolute;
-  left: 50%;
-  top: 50%;
-  transform-origin: center center;
+  inset: 0;
+  width: 100%;
+  height: 100%;
 }
 
 .admin-bg {
+  display: none;
   position: absolute;
   inset: 0;
   z-index: 0;
@@ -403,6 +292,7 @@ onBeforeUnmount(() => {
 }
 
 .admin-scrim {
+  display: none;
   position: absolute;
   inset: 0;
   z-index: 1;
@@ -427,8 +317,8 @@ onBeforeUnmount(() => {
   flex-direction: column;
   min-height: 0;
   padding: 22px 20px 26px 24px;
-  border-right: 1px solid rgba(103, 169, 238, 0.22);
-  background: linear-gradient(180deg, rgba(12, 40, 78, 0.48) 0%, rgba(8, 29, 60, 0.28) 62%, rgba(6, 22, 48, 0.1) 100%);
+  border-right: 1px solid #d7e1ee;
+  background: #ffffff;
 }
 
 .side-brand {
@@ -442,12 +332,12 @@ onBeforeUnmount(() => {
   width: 48px;
   height: 48px;
   flex: none;
-  color: #6fd4ff;
+  color: #2563eb;
   stroke: currentColor;
   stroke-width: 1.4;
   stroke-linecap: round;
   stroke-linejoin: round;
-  filter: drop-shadow(0 0 9px rgba(79, 195, 255, 0.38));
+  filter: none;
 }
 
 .brand-copy b {
@@ -456,7 +346,7 @@ onBeforeUnmount(() => {
   line-height: 1.1;
   font-weight: 600;
   letter-spacing: 1px;
-  color: #f1f8ff;
+  color: #1e2a3a;
   white-space: nowrap;
 }
 
@@ -465,33 +355,7 @@ onBeforeUnmount(() => {
   margin-top: 5px;
   font-size: 7px;
   letter-spacing: 0.55px;
-  color: #7d9ec0;
-  white-space: nowrap;
-}
-
-.side-title {
-  flex: none;
-  margin-top: 48px;
-  padding-left: 2px;
-}
-
-.side-title h2 {
-  margin: 0;
-  font-size: 29px;
-  line-height: 1.1;
-  font-weight: 600;
-  letter-spacing: 1.5px;
-  color: #f4f9ff;
-  white-space: nowrap;
-  text-shadow: 0 2px 16px rgba(0, 0, 0, 0.5);
-}
-
-.side-title span {
-  display: block;
-  margin-top: 10px;
-  font-size: 9px;
-  letter-spacing: 1.15px;
-  color: #7fa2c5;
+  color: #64748b;
   white-space: nowrap;
 }
 
@@ -505,7 +369,7 @@ onBeforeUnmount(() => {
   flex-direction: column;
   gap: 4px;
   scrollbar-width: thin;
-  scrollbar-color: rgba(86, 148, 214, 0.35) transparent;
+  scrollbar-color: #cbd5e1 transparent;
 }
 
 .nav-item {
@@ -519,7 +383,7 @@ onBeforeUnmount(() => {
   border: 1px solid transparent;
   border-radius: 8px;
   background: transparent;
-  color: #b8cfe6;
+  color: #334155;
   font: inherit;
   font-size: 18px;
   letter-spacing: 0.6px;
@@ -530,7 +394,7 @@ onBeforeUnmount(() => {
 
 .nav-item > .console-icon:first-child {
   flex: none;
-  color: #93b9dc;
+  color: #64748b;
 }
 
 .nav-item > span {
@@ -541,36 +405,34 @@ onBeforeUnmount(() => {
 
 .nav-item .nav-arrow {
   flex: none;
-  color: #6b8fb0;
+  color: #94a3b8;
   transition: transform 0.16s, color 0.16s;
 }
 
 .nav-item:hover {
-  color: #eef8ff;
-  background: rgba(64, 138, 220, 0.12);
+  color: #2563eb;
+  background: #eff6ff;
 }
 
 .nav-item:hover > .console-icon:first-child {
-  color: #a9d8ff;
+  color: #2563eb;
 }
 
 .nav-item:hover .nav-arrow {
-  color: #a9d8ff;
+  color: #2563eb;
   transform: translateX(2px);
 }
 
 .nav-item.active {
   color: #ffffff;
-  border-color: rgba(94, 180, 252, 0.55);
-  background: linear-gradient(90deg, rgba(38, 112, 200, 0.72) 0%, rgba(18, 76, 154, 0.4) 62%, rgba(10, 48, 104, 0.12) 100%);
-  box-shadow:
-    inset 0 1px 0 rgba(166, 216, 255, 0.22),
-    0 0 22px rgba(42, 124, 222, 0.24);
+  border-color: #2563eb;
+  background: linear-gradient(90deg, #2563eb 0%, #1d4ed8 100%);
+  box-shadow: 0 8px 20px rgba(37, 99, 235, 0.18);
 }
 
 .nav-item.active > .console-icon:first-child {
-  color: #86e0ff;
-  filter: drop-shadow(0 0 8px rgba(79, 195, 255, 0.55));
+  color: #ffffff;
+  filter: none;
 }
 
 .side-bottom {
@@ -579,7 +441,7 @@ onBeforeUnmount(() => {
   flex-direction: column;
   gap: 11px;
   padding-top: 14px;
-  border-top: 1px solid rgba(86, 148, 214, 0.16);
+  border-top: 1px solid #d7e1ee;
 }
 
 .side-clock {
@@ -587,15 +449,15 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 10px;
   padding: 9px 11px;
-  border: 1px solid rgba(92, 158, 226, 0.28);
+  border: 1px solid #d7e1ee;
   border-radius: 9px;
-  background: linear-gradient(160deg, rgba(25, 69, 124, 0.32), rgba(7, 27, 58, 0.22));
+  background: #f8fbff;
 }
 
 .side-clock-icon {
   flex: none;
-  color: #86d2ff;
-  filter: drop-shadow(0 0 7px rgba(79, 195, 255, 0.36));
+  color: #2563eb;
+  filter: none;
 }
 
 .side-clock-copy {
@@ -606,7 +468,7 @@ onBeforeUnmount(() => {
 }
 
 .side-clock-copy b {
-  color: #eaf6ff;
+  color: #1e2a3a;
   font-family: "Bahnschrift", "DIN Alternate", "Segoe UI", sans-serif;
   font-size: 19px;
   font-weight: 600;
@@ -616,7 +478,7 @@ onBeforeUnmount(() => {
 }
 
 .side-clock-copy span {
-  color: #8eabc8;
+  color: #64748b;
   font-size: 11px;
   letter-spacing: 0.2px;
   white-space: nowrap;
@@ -629,10 +491,10 @@ onBeforeUnmount(() => {
   width: 100%;
   height: 42px;
   padding: 0 13px;
-  border: 1px solid rgba(101, 171, 240, 0.42);
+  border: 1px solid #d7e1ee;
   border-radius: 9px;
-  background: linear-gradient(180deg, rgba(28, 78, 140, 0.34), rgba(9, 34, 68, 0.24));
-  color: #cfe6fb;
+  background: #ffffff;
+  color: #334155;
   font: inherit;
   font-size: 14px;
   text-align: left;
@@ -642,7 +504,7 @@ onBeforeUnmount(() => {
 
 .side-back > .console-icon:first-child {
   flex: none;
-  color: #82cffb;
+  color: #2563eb;
 }
 
 .side-back > span {
@@ -652,21 +514,21 @@ onBeforeUnmount(() => {
 
 .side-back-arrow {
   flex: none;
-  color: #74a9d4;
+  color: #94a3b8;
   transition: transform 0.16s, color 0.16s;
 }
 
 .side-back:hover,
 .side-back:focus-visible {
-  border-color: rgba(148, 211, 255, 0.8);
-  background: linear-gradient(180deg, rgba(47, 116, 195, 0.52), rgba(16, 56, 108, 0.4));
-  color: #ffffff;
+  border-color: #2563eb;
+  background: #eff6ff;
+  color: #2563eb;
   outline: 0;
 }
 
 .side-back:hover .side-back-arrow,
 .side-back:focus-visible .side-back-arrow {
-  color: #c8ecff;
+  color: #2563eb;
   transform: translateX(2px);
 }
 
@@ -684,7 +546,7 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   gap: 24px;
-  height: 74px;
+  height: 64px;
   /* 抵消 main.css 里大屏 header 的全局 padding 与上下装饰线 */
   padding: 0;
 }
@@ -695,42 +557,6 @@ onBeforeUnmount(() => {
   display: none;
 }
 
-.head-title {
-  position: relative;
-  min-width: 0;
-  padding-left: 18px;
-}
-
-.head-title::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 3px;
-  width: 5px;
-  height: 28px;
-  border-radius: 3px;
-  background: linear-gradient(180deg, #a4ecff, #2f8fe0);
-  box-shadow: 0 0 12px rgba(79, 195, 255, 0.7);
-}
-
-.head-title h1 {
-  margin: 0;
-  font-size: 30px;
-  line-height: 1.1;
-  font-weight: 600;
-  letter-spacing: 2px;
-  color: #f4f9ff;
-  white-space: nowrap;
-}
-
-.head-title p {
-  margin: 13px 0 0;
-  font-size: 13.5px;
-  letter-spacing: 0.5px;
-  color: #95b1cd;
-  white-space: nowrap;
-}
-
 .head-tools {
   flex: none;
   margin-left: auto;
@@ -739,51 +565,11 @@ onBeforeUnmount(() => {
   gap: 22px;
 }
 
-.tool-weather {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.weather-copy {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-
-.weather-line {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  font-size: 16px;
-  letter-spacing: 0.4px;
-  color: #dcebfa;
-  white-space: nowrap;
-}
-
-.weather-line b {
-  font-weight: 500;
-}
-
-.weather-line strong {
-  font-family: "Bahnschrift", "DIN Alternate", "Segoe UI", sans-serif;
-  font-size: 22px;
-  font-weight: 600;
-  color: #ffffff;
-}
-
-.weather-sub {
-  font-size: 12px;
-  letter-spacing: 0.2px;
-  color: #8ea9c5;
-  white-space: nowrap;
-}
-
 .tool-sep {
   width: 1px;
   height: 38px;
   flex: none;
-  background: linear-gradient(180deg, transparent, rgba(120, 170, 220, 0.45), transparent);
+  background: linear-gradient(180deg, transparent, #cbd5e1, transparent);
 }
 
 .tool-time {
@@ -794,7 +580,7 @@ onBeforeUnmount(() => {
 }
 
 .time-icon {
-  color: #7fcaf2;
+  color: #2563eb;
   flex: none;
 }
 
@@ -804,7 +590,7 @@ onBeforeUnmount(() => {
   font-size: 17px;
   font-weight: 500;
   letter-spacing: 0.4px;
-  color: #e4f0fc;
+  color: #1e2a3a;
   white-space: nowrap;
 }
 
@@ -813,7 +599,7 @@ onBeforeUnmount(() => {
   margin-top: 4px;
   font-size: 12px;
   letter-spacing: 0.3px;
-  color: #91abc6;
+  color: #64748b;
   white-space: nowrap;
 }
 
@@ -829,14 +615,14 @@ onBeforeUnmount(() => {
   border: 0;
   border-radius: 50%;
   background: transparent;
-  color: #b9d5ec;
+  color: #64748b;
   cursor: pointer;
   transition: background 0.16s, color 0.16s;
 }
 
 .tool-bell:hover {
-  background: rgba(79, 195, 255, 0.13);
-  color: #9fe6ff;
+  background: #eff6ff;
+  color: #2563eb;
 }
 
 .bell-badge {
@@ -878,18 +664,18 @@ onBeforeUnmount(() => {
 }
 
 .tool-user:hover .user-caret {
-  color: #d4efff;
+  color: #2563eb;
 }
 
 .tool-user:focus-visible {
-  outline: 2px solid rgba(120, 193, 245, 0.72);
+  outline: 2px solid rgba(37, 99, 235, 0.55);
   outline-offset: 4px;
   border-radius: 9px;
 }
 
 .user-caret {
   flex: none;
-  color: #86a9c8;
+  color: #94a3b8;
   transition: transform 0.16s ease, color 0.16s ease;
 }
 
@@ -905,10 +691,10 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: center;
   border-radius: 50%;
-  border: 1px solid rgba(120, 190, 255, 0.55);
-  background: radial-gradient(circle at 35% 28%, #3d6fa6, #12294a 72%);
-  color: #d9edff;
-  box-shadow: inset 0 0 14px rgba(90, 170, 255, 0.25);
+  border: 1px solid rgba(37, 99, 235, 0.28);
+  background: radial-gradient(circle at 35% 28%, #dbeafe, #eff6ff 72%);
+  color: #2563eb;
+  box-shadow: none;
 }
 
 .user-copy b {
@@ -916,7 +702,7 @@ onBeforeUnmount(() => {
   font-size: 16px;
   line-height: 1.15;
   font-weight: 500;
-  color: #edf6ff;
+  color: #1e2a3a;
   white-space: nowrap;
 }
 
@@ -926,7 +712,7 @@ onBeforeUnmount(() => {
   max-width: 180px;
   overflow: hidden;
   font-size: 12px;
-  color: #8ca7c2;
+  color: #64748b;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -938,10 +724,10 @@ onBeforeUnmount(() => {
   z-index: 60;
   width: 164px;
   padding: 6px;
-  border: 1px solid rgba(94, 162, 232, 0.42);
+  border: 1px solid #d7e1ee;
   border-radius: 11px;
-  background: linear-gradient(180deg, rgba(9, 31, 62, 0.99), rgba(4, 16, 36, 0.99));
-  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.5), 0 0 22px rgba(42, 124, 222, 0.16);
+  background: #ffffff;
+  box-shadow: 0 18px 44px rgba(15, 23, 42, 0.12);
   backdrop-filter: blur(10px);
 }
 
@@ -955,7 +741,7 @@ onBeforeUnmount(() => {
   border: 0;
   border-radius: 7px;
   background: transparent;
-  color: #c7dcf1;
+  color: #334155;
   font: inherit;
   font-size: 13px;
   text-align: left;
@@ -965,13 +751,13 @@ onBeforeUnmount(() => {
 
 .user-menu-item > .console-icon {
   flex: none;
-  color: #86c9f8;
+  color: #2563eb;
 }
 
 .user-menu-item:hover,
 .user-menu-item:focus-visible {
-  background: rgba(56, 126, 204, 0.24);
-  color: #ffffff;
+  background: #eff6ff;
+  color: #2563eb;
   outline: 0;
 }
 
@@ -986,135 +772,46 @@ onBeforeUnmount(() => {
   transform: translateY(-5px) scale(0.98);
 }
 
-/* ── 搜索 ───────────────────────────────────────────────── */
-.admin-search-row {
-  position: relative;
-  flex: none;
-  height: 40px;
-  margin: 8px 0 18px;
-}
-
-.admin-search {
+.head-crumb {
   display: flex;
   align-items: center;
-  gap: 10px;
-  width: 640px;
-  height: 40px;
-  padding: 0 13px;
-  border: 1px solid rgba(84, 148, 220, 0.38);
-  border-radius: 9px;
-  background: rgba(6, 16, 36, 0.62);
-  box-shadow: inset 0 1px 0 rgba(120, 180, 240, 0.08);
-  cursor: text;
-  transition: border-color 0.16s, box-shadow 0.16s;
+  gap: 6px;
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: #64748b;
+  white-space: nowrap;
 }
 
-.admin-search:focus-within {
-  border-color: rgba(112, 194, 255, 0.78);
-  box-shadow: 0 0 0 1px rgba(79, 195, 255, 0.16), 0 0 20px rgba(42, 124, 222, 0.22);
-}
-
-.admin-search > .console-icon {
+.crumb-link {
   flex: none;
-  color: #7fa3c8;
-}
-
-.admin-search input {
-  flex: 1;
-  min-width: 0;
-  height: 100%;
   padding: 0;
   border: 0;
-  outline: 0;
-  background: transparent;
-  color: #e8f2ff;
+  background: none;
+  color: #64748b;
   font: inherit;
-  font-size: 14px;
-  letter-spacing: 0.3px;
-  caret-color: #7fd2ff;
-}
-
-.admin-search input::placeholder {
-  color: #7a93ae;
-  letter-spacing: 0.4px;
-}
-
-.admin-search kbd {
-  flex: none;
-  height: 24px;
-  padding: 0 9px;
-  display: inline-flex;
-  align-items: center;
-  border: 1px solid rgba(90, 140, 200, 0.35);
-  border-radius: 5px;
-  background: rgba(17, 40, 74, 0.7);
-  color: #8ea9c6;
-  font-family: inherit;
-  font-size: 11px;
-  letter-spacing: 0.3px;
-}
-
-.search-drop {
-  position: absolute;
-  left: 0;
-  top: 46px;
-  z-index: 20;
-  width: 640px;
-  max-height: 320px;
-  overflow: auto;
-  padding: 6px;
-  border: 1px solid rgba(86, 158, 232, 0.42);
-  border-radius: 10px;
-  background: rgba(6, 18, 38, 0.97);
-  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.5), 0 0 24px rgba(42, 124, 222, 0.16);
-}
-
-.search-item {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  height: 40px;
-  padding: 0 11px;
-  border: 0;
-  border-radius: 7px;
-  background: transparent;
-  color: #cfe3f7;
-  font: inherit;
-  text-align: left;
   cursor: pointer;
+  transition: color 0.16s;
 }
 
-.search-item:hover {
-  background: rgba(56, 128, 210, 0.2);
+.crumb-link:hover,
+.crumb-link:focus-visible {
+  color: #2563eb;
+  outline: 0;
 }
 
-.search-item .console-icon {
-  flex: none;
-  color: #7fc7f5;
-}
-
-.search-item b {
-  font-size: 14px;
-  font-weight: 500;
-  white-space: nowrap;
-}
-
-.search-item span {
-  margin-left: auto;
+.crumb-current {
+  min-width: 0;
   overflow: hidden;
-  font-size: 12px;
-  color: #86a2c0;
+  color: #1e2a3a;
+  font-weight: 500;
   text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
-.search-empty {
-  margin: 0;
-  padding: 14px 10px;
-  font-size: 13px;
-  color: #86a2c0;
-  text-align: center;
+.crumb-sep {
+  flex: none;
+  color: #94a3b8;
 }
 
 /* ── 子页面容器 ─────────────────────────────────────────── */
@@ -1125,20 +822,4 @@ onBeforeUnmount(() => {
   overflow: auto;
 }
 
-.admin-toast {
-  position: absolute;
-  left: 50%;
-  top: 26px;
-  z-index: 40;
-  transform: translateX(-50%);
-  padding: 10px 24px;
-  border: 1px solid rgba(112, 178, 240, 0.46);
-  border-radius: 999px;
-  background: rgba(6, 19, 40, 0.95);
-  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.45), 0 0 24px rgba(42, 124, 222, 0.22);
-  color: #dcefff;
-  font-size: 14px;
-  letter-spacing: 0.4px;
-  white-space: nowrap;
-}
 </style>

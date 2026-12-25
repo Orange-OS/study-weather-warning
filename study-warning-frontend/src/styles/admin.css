@@ -1,5 +1,13 @@
 /* 色卡管理页：嵌入后台内容区，沿用大屏配色变量与 .cs-* 编辑器样式 */
 .color-scale-page {
+  --text: #1e2a3a;
+  --muted: #64748b;
+  --dim: #94a3b8;
+  --cyan: #0891b2;
+  --teal: #0d9488;
+  --amber: #d97706;
+  --rose: #dc2626;
+  --line: #d7e1ee;
   min-width: 0;
   color: var(--text);
 }
@@ -10,7 +18,7 @@
   gap: 18px;
   margin: 0 0 16px;
   padding-bottom: 16px;
-  border-bottom: 1px solid rgba(94, 234, 212, .18);
+  border-bottom: 1px solid #e2e8f0;
 }
 
 .admin-title-wrap {
@@ -21,7 +29,7 @@
   font-size: 24px;
   font-weight: 600;
   letter-spacing: 3px;
-  color: #eefbff;
+  color: #1e2a3a;
 }
 
 .admin-sub {
@@ -48,17 +56,17 @@
   height: 24px;
   padding: 0 11px;
   border-radius: 6px;
-  border: 1px solid rgba(94, 234, 212, .45);
-  color: #8ef0dd;
+  border: 1px solid rgba(37, 99, 235, .3);
+  color: #2563eb;
   font-size: 12px;
   text-decoration: none;
-  background: rgba(45, 212, 191, .1);
+  background: #eff6ff;
 }
 
 .admin-link-btn:hover {
-  color: #f0fffb;
-  border-color: rgba(94, 234, 212, .8);
-  background: rgba(45, 212, 191, .2);
+  color: #1d4ed8;
+  border-color: #1d4ed8;
+  background: #dbeafe;
 }
 
 .admin-layout {
@@ -71,10 +79,10 @@
 
 .cs-side,
 .cs-main {
-  border: 1px solid rgba(94, 234, 212, .16);
+  border: 1px solid #d7e1ee;
   border-radius: 12px;
-  background: linear-gradient(180deg, rgba(10, 28, 42, .9), rgba(7, 19, 29, .86));
-  box-shadow: 0 16px 44px rgba(0, 0, 0, .35);
+  background: #ffffff;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.06);
 }
 
 .cs-side {
@@ -91,7 +99,7 @@
   font-size: 11px;
   color: var(--muted);
   letter-spacing: 1px;
-  border-bottom: 1px solid rgba(94, 234, 212, .1);
+  border-bottom: 1px solid #eef2f7;
   margin-bottom: 7px;
 }
 
@@ -117,12 +125,12 @@
 }
 
 .admin-elem:hover {
-  background: rgba(94, 234, 212, .07);
+  background: #eff6ff;
 }
 
 .admin-elem.on {
-  border-color: rgba(94, 234, 212, .4);
-  background: rgba(45, 212, 191, .13);
+  border-color: rgba(37, 99, 235, .3);
+  background: #eff6ff;
 }
 
 .ae-main {
@@ -134,7 +142,7 @@
 .ae-main b {
   font-size: 13.5px;
   font-weight: 600;
-  color: #dcf6ee;
+  color: #1e2a3a;
 }
 
 .ae-main i {
@@ -154,7 +162,7 @@
 .ae-dot {
   margin-left: auto;
   font-size: 10px;
-  color: #fbbf24;
+  color: #d97706;
 }
 
 .cs-main {
@@ -168,12 +176,12 @@
   gap: 16px;
   padding-bottom: 13px;
   margin-bottom: 14px;
-  border-bottom: 1px solid rgba(94, 234, 212, .12);
+  border-bottom: 1px solid #eef2f7;
 }
 
 .am-title {
   font-size: 18px;
-  color: #eefbff;
+  color: #1e2a3a;
   letter-spacing: 1.2px;
 }
 
@@ -195,9 +203,9 @@
   padding: 3px 9px;
   border-radius: 10px;
   font-size: 10.5px;
-  color: #8ef0dd;
-  border: 1px solid rgba(45, 212, 191, .28);
-  background: rgba(45, 212, 191, .08);
+  color: #15803d;
+  border: 1px solid rgba(22, 163, 74, .3);
+  background: rgba(22, 163, 74, .08);
 }
 
 .am-head-tools {
@@ -213,9 +221,9 @@
 }
 
 .am-status.dirty {
-  color: #fbbf24;
-  border-color: rgba(251, 191, 36, .34);
-  background: rgba(251, 191, 36, .1);
+  color: #b45309;
+  border-color: rgba(217, 119, 6, .35);
+  background: rgba(217, 119, 6, .08);
 }
 
 .admin-empty {
@@ -230,9 +238,9 @@
   padding: 7px 10px;
   border-radius: 6px;
   font-size: 11.5px;
-  color: #fbbf24;
-  background: rgba(251, 191, 36, .08);
-  border: 1px solid rgba(251, 191, 36, .28);
+  color: #d97706;
+  background: rgba(217, 119, 6, .08);
+  border: 1px solid rgba(217, 119, 6, .3);
 }
 
 .admin-editor {
@@ -244,9 +252,9 @@
   padding: 6px 9px;
   border-radius: 6px;
   font-size: 11.5px;
-  color: #8ef0dd;
-  background: rgba(45, 212, 191, .08);
-  border: 1px solid rgba(45, 212, 191, .28);
+  color: #15803d;
+  background: rgba(22, 163, 74, .08);
+  border: 1px solid rgba(22, 163, 74, .3);
 }
 
 .admin-foot {
@@ -255,7 +263,7 @@
   gap: 8px;
   margin-top: 14px;
   padding-top: 12px;
-  border-top: 1px solid rgba(94, 234, 212, .12);
+  border-top: 1px solid #eef2f7;
 }
 
 .admin-foot .el-button {
@@ -279,4 +287,74 @@
   .cs-side {
     position: static;
   }
+}
+
+/* ── 色卡编辑器在后台浅色主题下的覆盖（大屏弹窗仍保留深色 .cs-*） ── */
+.color-scale-page .cs-preset {
+  border-color: #d7e1ee;
+  background: #ffffff;
+  color: #334155;
+}
+
+.color-scale-page .cs-preset:hover {
+  color: #1d4ed8;
+  border-color: #93c5fd;
+  background: #eff6ff;
+}
+
+.color-scale-page .cs-color {
+  border-color: #d7e1ee;
+}
+
+.color-scale-page .cs-hex,
+.color-scale-page .cs-val {
+  color: #1e2a3a;
+  background: #ffffff;
+  border-color: #d7e1ee;
+}
+
+.color-scale-page .cs-hex:focus,
+.color-scale-page .cs-val:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+.color-scale-page .cs-stop {
+  background: #f8fafc;
+  border-color: #e2e8f0;
+}
+
+.color-scale-page .cs-del {
+  border-color: rgba(220, 38, 38, 0.25);
+  color: #dc2626;
+}
+
+.color-scale-page .cs-del:hover {
+  border-color: #dc2626;
+  background: rgba(220, 38, 38, 0.08);
+}
+
+.color-scale-page .cs-add {
+  border-color: #93c5fd;
+  color: #2563eb;
+}
+
+.color-scale-page .cs-add:hover {
+  background: #eff6ff;
+  border-color: #2563eb;
+}
+
+.color-scale-page .cs-preview {
+  background: #f8fafc;
+  border-color: #e2e8f0;
+}
+
+.color-scale-page .cs-error {
+  color: #dc2626;
+  background: rgba(220, 38, 38, 0.08);
+  border-color: rgba(220, 38, 38, 0.25);
+}
+
+.color-scale-page .cs-dirty.on {
+  color: #b45309;
 }

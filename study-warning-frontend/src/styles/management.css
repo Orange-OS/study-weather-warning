@@ -4,7 +4,7 @@
   flex-direction: column;
   min-height: 0;
   height: 100%;
-  color: #dcebfa;
+  color: #1e2a3a;
   font-family: "MiSans", "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
 }
 
@@ -18,14 +18,14 @@
 }
 
 .mgmt-summary {
-  color: #8eaac6;
+  color: #64748b;
   font-size: 13px;
   letter-spacing: 0.3px;
 }
 
 .mgmt-summary strong {
   margin: 0 3px;
-  color: #aee4ff;
+  color: #2563eb;
   font-weight: 500;
 }
 
@@ -46,10 +46,10 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border: 1px solid rgba(91, 160, 232, 0.38);
+  border: 1px solid #d7e1ee;
   border-radius: 10px;
-  background: linear-gradient(180deg, rgba(12, 38, 77, 0.44), rgba(8, 27, 57, 0.28));
-  box-shadow: inset 0 1px 0 rgba(150, 202, 250, 0.08);
+  background: #ffffff;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
 }
 
 .mgmt-table-wrap {
@@ -61,12 +61,12 @@
 .mgmt-table-wrap .el-table {
   --el-table-bg-color: transparent;
   --el-table-tr-bg-color: transparent;
-  --el-table-header-bg-color: rgba(20, 54, 96, 0.58);
-  --el-table-border-color: rgba(84, 135, 190, 0.18);
-  --el-table-text-color: #d5e5f5;
-  --el-table-header-text-color: #98b7d5;
-  --el-table-row-hover-bg-color: rgba(44, 108, 180, 0.16);
-  --el-table-current-row-bg-color: rgba(44, 108, 180, 0.18);
+  --el-table-header-bg-color: #f1f5f9;
+  --el-table-border-color: #e2e8f0;
+  --el-table-text-color: #334155;
+  --el-table-header-text-color: #64748b;
+  --el-table-row-hover-bg-color: #eff6ff;
+  --el-table-current-row-bg-color: #e0f2fe;
   font-size: 13px;
 }
 
@@ -81,10 +81,10 @@
 
 .mgmt-code {
   padding: 2px 7px;
-  border: 1px solid rgba(92, 155, 219, 0.28);
+  border: 1px solid #d7e1ee;
   border-radius: 4px;
-  background: rgba(14, 39, 72, 0.55);
-  color: #a9d6fb;
+  background: #f1f5f9;
+  color: #2563eb;
   font-family: "Cascadia Code", Consolas, monospace;
   font-size: 12px;
 }
@@ -94,36 +94,36 @@
   align-items: center;
   height: 22px;
   padding: 0 8px;
-  border: 1px solid rgba(91, 182, 152, 0.4);
+  border: 1px solid rgba(22, 163, 74, 0.3);
   border-radius: 4px;
-  background: rgba(35, 118, 92, 0.22);
-  color: #9ee5cc;
+  background: rgba(22, 163, 74, 0.08);
+  color: #15803d;
   font-size: 12px;
   white-space: nowrap;
 }
 
 .mgmt-tag.is-off {
-  border-color: rgba(135, 150, 168, 0.35);
-  background: rgba(75, 88, 106, 0.26);
-  color: #a6b5c5;
+  border-color: #d7e1ee;
+  background: #f1f5f9;
+  color: #64748b;
 }
 
 .mgmt-tag.is-warn {
-  border-color: rgba(224, 165, 87, 0.45);
-  background: rgba(150, 96, 32, 0.24);
-  color: #f2ce97;
+  border-color: rgba(217, 119, 6, 0.3);
+  background: rgba(217, 119, 6, 0.08);
+  color: #b45309;
 }
 
 .mgmt-tag.is-info {
-  border-color: rgba(92, 155, 219, 0.4);
-  background: rgba(40, 95, 158, 0.24);
-  color: #a9d6fb;
+  border-color: rgba(37, 99, 235, 0.3);
+  background: rgba(37, 99, 235, 0.08);
+  color: #2563eb;
 }
 
 .mgmt-empty,
 .mgmt-loading {
   padding: 26px 0;
-  color: #829db9;
+  color: #64748b;
   font-size: 13px;
   text-align: center;
 }
@@ -135,13 +135,13 @@
   justify-content: flex-end;
   min-height: 46px;
   padding: 0 16px;
-  border-top: 1px solid rgba(84, 135, 190, 0.16);
-  background: rgba(5, 20, 42, 0.24);
+  border-top: 1px solid #e2e8f0;
+  background: #f8fafc;
 }
 
 .mgmt-form-tip {
   margin: -2px 0 16px;
-  color: #829eba;
+  color: #64748b;
   font-size: 12px;
   line-height: 1.7;
 }
@@ -158,11 +158,11 @@
   gap: 8px;
   min-width: 0;
   font-size: 13px;
-  color: #cfe1f2;
+  color: #334155;
 }
 
 .mgmt-tree-node .node-route {
-  color: #7898b8;
+  color: #64748b;
   font-family: "Cascadia Code", Consolas, monospace;
   font-size: 11px;
 }
@@ -184,13 +184,13 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: #c5d9ec;
+  color: #334155;
   font-size: 13px;
   cursor: pointer;
 }
 
 .mgmt-check-item input {
-  accent-color: #58b7ff;
+  accent-color: #2563eb;
 }
 
 .mgmt-permission-groups {
@@ -201,7 +201,7 @@
 
 .mgmt-permission-group h4 {
   margin: 0 0 8px;
-  color: #8fb0ce;
+  color: #64748b;
   font-size: 12px;
   font-weight: 500;
   letter-spacing: 0.6px;
@@ -218,85 +218,67 @@
   min-width: 0;
   overflow: auto;
   padding: 12px;
-  border: 1px solid rgba(84, 135, 190, 0.22);
+  border: 1px solid #e2e8f0;
   border-radius: 8px;
-  background: rgba(4, 14, 29, 0.48);
+  background: #f8fafc;
 }
 
 .mgmt-assign-column h3 {
   margin: 0 0 10px;
-  color: #cfe4f7;
+  color: #1e2a3a;
   font-size: 14px;
   font-weight: 500;
 }
 
 .mgmt-assign-column .el-tree {
-  --el-tree-node-hover-bg-color: rgba(57, 125, 198, 0.16);
+  --el-tree-node-hover-bg-color: #eff6ff;
   background: transparent;
-  color: #cfe1f2;
+  color: #334155;
 }
 
 html.dark .mgmt-dialog {
-  --el-color-primary: #4fc3ff;
-  --el-color-primary-light-3: #7dd4ff;
-  --el-color-primary-light-5: #318fdc;
-  --el-color-primary-light-7: #1d6eb8;
-  --el-color-primary-light-8: #165b99;
-  --el-color-primary-light-9: #0f3c69;
-  --el-color-primary-dark-2: #2b95e4;
-  --el-bg-color: #07152b;
-  --el-bg-color-overlay: #07152b;
-  --el-text-color-primary: #e8f3ff;
-  --el-text-color-regular: #c5d9ec;
-  --el-text-color-secondary: #8ea9c5;
-  --el-text-color-placeholder: #617f9e;
-  --el-border-color: rgba(86, 155, 224, 0.34);
-  --el-border-color-light: rgba(86, 155, 224, 0.24);
-  --el-border-color-lighter: rgba(86, 155, 224, 0.16);
-  --el-fill-color-blank: rgba(4, 15, 33, 0.66);
-  --el-fill-color-light: rgba(36, 91, 151, 0.25);
+  --el-color-primary: #2563eb;
+  --el-color-primary-light-3: #60a5fa;
+  --el-color-primary-light-5: #3b82f6;
+  --el-color-primary-light-7: #93c5fd;
+  --el-color-primary-light-8: #bfdbfe;
+  --el-color-primary-light-9: #dbeafe;
+  --el-color-primary-dark-2: #1d4ed8;
+  --el-bg-color: #ffffff;
+  --el-bg-color-overlay: #ffffff;
+  --el-text-color-primary: #1e2a3a;
+  --el-text-color-regular: #334155;
+  --el-text-color-secondary: #64748b;
+  --el-text-color-placeholder: #94a3b8;
+  --el-border-color: #d7e1ee;
+  --el-border-color-light: #e2e8f0;
+  --el-border-color-lighter: #eef2f7;
+  --el-fill-color-blank: #ffffff;
+  --el-fill-color-light: #f1f5f9;
 }
 
 .el-dialog.mgmt-dialog,
 .mgmt-dialog .el-dialog {
   overflow: hidden;
-  border: 1px solid rgba(92, 160, 230, 0.4);
+  border: 1px solid #d7e1ee;
   border-radius: 14px;
-  background:
-    radial-gradient(90% 80% at 100% 0%, rgba(41, 110, 190, 0.18), transparent 60%),
-    linear-gradient(180deg, rgba(8, 27, 55, 0.99), rgba(4, 13, 29, 0.99));
-  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.62), 0 0 38px rgba(42, 124, 222, 0.14);
+  background: #ffffff;
+  box-shadow: 0 24px 64px rgba(15, 23, 42, 0.16);
 }
 
 .el-dialog.mgmt-dialog .el-dialog__header,
 .mgmt-dialog .el-dialog .el-dialog__header {
   margin-right: 0;
   padding: 17px 22px 15px;
-  border-bottom: 1px solid rgba(86, 146, 210, 0.2);
-  background: linear-gradient(90deg, rgba(20, 58, 107, 0.36), rgba(8, 25, 51, 0.08));
+  border-bottom: 1px solid #e5e7eb;
+  background: #ffffff;
 }
 
 .el-dialog.mgmt-dialog .el-dialog__title,
 .mgmt-dialog .el-dialog .el-dialog__title {
-  position: relative;
-  padding-left: 14px;
-  color: #f0f8ff;
+  color: #1e2a3a;
   font-size: 17px;
   letter-spacing: 1px;
-}
-
-.el-dialog.mgmt-dialog .el-dialog__title::before,
-.mgmt-dialog .el-dialog .el-dialog__title::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 50%;
-  width: 4px;
-  height: 18px;
-  border-radius: 2px;
-  background: linear-gradient(180deg, #a4ecff, #2f8fe0);
-  box-shadow: 0 0 10px rgba(79, 195, 255, 0.6);
-  transform: translateY(-50%);
 }
 
 .el-dialog.mgmt-dialog .el-dialog__headerbtn,
@@ -306,13 +288,13 @@ html.dark .mgmt-dialog {
   width: 38px;
   height: 38px;
   border-radius: 8px;
-  color: #8eb4d8;
+  color: #64748b;
 }
 
 .el-dialog.mgmt-dialog .el-dialog__headerbtn:hover,
 .mgmt-dialog .el-dialog .el-dialog__headerbtn:hover {
-  background: rgba(70, 144, 220, 0.14);
-  color: #ffffff;
+  background: #f1f5f9;
+  color: #1e2a3a;
 }
 
 .el-dialog.mgmt-dialog .el-dialog__body,
@@ -329,7 +311,7 @@ html.dark .mgmt-dialog {
   justify-content: flex-end;
   gap: 10px;
   padding: 14px 22px 18px;
-  border-top: 1px solid rgba(85, 141, 199, 0.18);
+  border-top: 1px solid #eef2f7;
 }
 
 .el-dialog.mgmt-dialog .el-dialog__footer .el-button + .el-button,
@@ -338,7 +320,7 @@ html.dark .mgmt-dialog {
 }
 
 .mgmt-dialog .el-form-item__label {
-  color: #9cb6cf;
+  color: #64748b;
 }
 
 .mgmt-dialog .el-input-number,
@@ -350,53 +332,153 @@ html.dark .mgmt-dialog {
 .mgmt-dialog .el-select__wrapper,
 .mgmt-dialog .el-textarea__inner {
   border-radius: 8px;
-  background-color: rgba(4, 15, 33, 0.66);
-  box-shadow: 0 0 0 1px rgba(83, 142, 202, 0.36) inset;
+  background-color: #ffffff;
+  box-shadow: 0 0 0 1px #d7e1ee inset;
 }
 
 .mgmt-dialog .el-input__wrapper.is-focus,
 .mgmt-dialog .el-select__wrapper.is-focused {
   box-shadow:
-    0 0 0 1px rgba(111, 194, 255, 0.9) inset,
-    0 0 14px rgba(42, 124, 222, 0.18);
+    0 0 0 1px #2563eb inset,
+    0 0 0 3px rgba(37, 99, 235, 0.12);
 }
 
 .mgmt-dialog .el-input.is-disabled .el-input__wrapper,
 .mgmt-dialog .el-select__wrapper.is-disabled {
-  background-color: rgba(10, 27, 49, 0.58);
-  box-shadow: 0 0 0 1px rgba(86, 132, 180, 0.2) inset;
+  background-color: #f1f5f9;
+  box-shadow: 0 0 0 1px #e2e8f0 inset;
 }
 
 .mgmt-dialog .el-button {
   height: 34px;
   padding: 0 18px;
   border-radius: 8px;
-  border-color: rgba(91, 150, 214, 0.36);
-  background: rgba(8, 27, 54, 0.72);
-  color: #b9d5ee;
+  border-color: #d7e1ee;
+  background: #ffffff;
+  color: #334155;
 }
 
 .mgmt-dialog .el-button:hover {
-  border-color: rgba(126, 197, 255, 0.75);
-  background: rgba(25, 65, 112, 0.6);
-  color: #edf8ff;
+  border-color: #93c5fd;
+  background: #eff6ff;
+  color: #1d4ed8;
 }
 
 .mgmt-dialog .el-button--primary {
-  border-color: rgba(113, 194, 255, 0.82);
-  background: linear-gradient(180deg, #2484d8, #155fae);
-  color: #f5faff;
-  box-shadow: 0 0 16px rgba(48, 140, 230, 0.25);
+  border-color: #2563eb;
+  background: #2563eb;
+  color: #ffffff;
+  box-shadow: 0 6px 16px rgba(37, 99, 235, 0.2);
 }
 
 .mgmt-dialog .el-button--primary:hover,
 .mgmt-dialog .el-button--primary:focus {
-  border-color: rgba(145, 213, 255, 0.9);
-  background: linear-gradient(180deg, #3297ea, #1a6dc1);
+  border-color: #1d4ed8;
+  background: #1d4ed8;
   color: #ffffff;
-  box-shadow: 0 0 20px rgba(48, 140, 230, 0.34);
+  box-shadow: 0 8px 20px rgba(37, 99, 235, 0.25);
 }
 
 .el-table__empty-text {
-  color: #7e98b4;
+  color: #94a3b8;
+}
+
+/* ═══ 后台浅色主题：body 上的标记让传送到 body 的浮层一起变浅 ═══ */
+body.admin-light {
+  --el-color-primary: #2563eb;
+  --el-color-primary-light-3: #60a5fa;
+  --el-color-primary-light-5: #3b82f6;
+  --el-color-primary-light-7: #93c5fd;
+  --el-color-primary-light-8: #bfdbfe;
+  --el-color-primary-light-9: #dbeafe;
+  --el-color-primary-dark-2: #1d4ed8;
+  --el-bg-color: #ffffff;
+  --el-bg-color-page: #eef3f9;
+  --el-bg-color-overlay: #ffffff;
+  --el-text-color-primary: #1e2a3a;
+  --el-text-color-regular: #334155;
+  --el-text-color-secondary: #64748b;
+  --el-text-color-placeholder: #94a3b8;
+  --el-border-color: #d7e1ee;
+  --el-border-color-light: #e2e8f0;
+  --el-border-color-lighter: #eef2f7;
+  --el-fill-color: #f1f5f9;
+  --el-fill-color-light: #f1f5f9;
+  --el-fill-color-blank: #ffffff;
+  --el-mask-color: rgba(15, 23, 42, 0.35);
+  --el-box-shadow-light: 0 12px 32px rgba(15, 23, 42, 0.12);
+}
+
+body.admin-light .el-overlay {
+  background-color: rgba(15, 23, 42, 0.35);
+}
+
+body.admin-light .confirm-mask {
+  background: rgba(15, 23, 42, 0.35);
+}
+
+body.admin-light .confirm-card {
+  border-color: #d7e1ee;
+  border-radius: 14px;
+  background: #ffffff;
+  box-shadow: 0 24px 64px rgba(15, 23, 42, 0.18);
+  color: #1e2a3a;
+}
+
+body.admin-light .confirm-icon {
+  border-color: rgba(37, 99, 235, 0.25);
+  background: #eff6ff;
+  color: #2563eb;
+}
+
+body.admin-light .confirm-copy h2 {
+  color: #1e2a3a;
+}
+
+body.admin-light .confirm-copy p {
+  color: #64748b;
+}
+
+body.admin-light .confirm-actions {
+  border-top-color: #eef2f7;
+  background: #f8fafc;
+}
+
+body.admin-light .confirm-cancel {
+  border-color: #d7e1ee;
+  background: #ffffff;
+  color: #334155;
+}
+
+body.admin-light .confirm-cancel:hover,
+body.admin-light .confirm-cancel:focus-visible {
+  border-color: #93c5fd;
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+body.admin-light .confirm-primary {
+  border-color: #2563eb;
+  background: #2563eb;
+  color: #ffffff;
+  box-shadow: 0 6px 16px rgba(37, 99, 235, 0.2);
+}
+
+body.admin-light .confirm-primary:hover,
+body.admin-light .confirm-primary:focus-visible {
+  border-color: #1d4ed8;
+  background: #1d4ed8;
+  box-shadow: 0 8px 20px rgba(37, 99, 235, 0.25);
+}
+
+body.admin-light .confirm-primary.is-danger {
+  border-color: #dc2626;
+  background: #dc2626;
+  box-shadow: 0 6px 16px rgba(220, 38, 38, 0.2);
+}
+
+body.admin-light .confirm-primary.is-danger:hover,
+body.admin-light .confirm-primary.is-danger:focus-visible {
+  background: #b91c1c;
+  box-shadow: 0 8px 20px rgba(220, 38, 38, 0.25);
 }

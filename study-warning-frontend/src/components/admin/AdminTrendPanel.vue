@@ -182,14 +182,14 @@ function dotStyle(values, index) {
         <svg class="plot-svg" :viewBox="`0 0 ${W} ${H}`" preserveAspectRatio="none" aria-hidden="true">
           <defs>
             <linearGradient id="trend-area-fill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stop-color="#3ba4ff" stop-opacity=".62" />
-              <stop offset=".55" stop-color="#2b82e6" stop-opacity=".26" />
-              <stop offset="1" stop-color="#1a5cb0" stop-opacity=".04" />
+              <stop offset="0" stop-color="#3b82f6" stop-opacity=".32" />
+              <stop offset=".55" stop-color="#60a5fa" stop-opacity=".16" />
+              <stop offset="1" stop-color="#93c5fd" stop-opacity=".04" />
             </linearGradient>
             <linearGradient id="trend-line-stroke" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0" stop-color="#3f9bf5" />
-              <stop offset=".5" stop-color="#67c8ff" />
-              <stop offset="1" stop-color="#3f9bf5" />
+              <stop offset="0" stop-color="#2563eb" />
+              <stop offset=".5" stop-color="#60a5fa" />
+              <stop offset="1" stop-color="#2563eb" />
             </linearGradient>
           </defs>
 
@@ -226,7 +226,7 @@ function dotStyle(values, index) {
           <path
             :d="abnormalPath"
             fill="none"
-            stroke="#f6a234"
+            stroke="#d97706"
             stroke-width="2"
             stroke-dasharray="7 6"
             vector-effect="non-scaling-stroke"
@@ -277,10 +277,8 @@ function dotStyle(values, index) {
   overflow: hidden;
   border: 1px solid var(--console-line);
   border-radius: 14px;
-  background: linear-gradient(160deg, rgba(11, 31, 58, 0.86), rgba(6, 18, 38, 0.8));
-  box-shadow:
-    inset 0 1px 0 rgba(130, 190, 245, 0.1),
-    0 16px 38px rgba(0, 0, 0, 0.26);
+  background: #ffffff;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.06);
   backdrop-filter: blur(8px);
 }
 
@@ -309,8 +307,8 @@ function dotStyle(values, index) {
 .trend-icon {
   flex: none;
   margin-top: 3px;
-  color: #7ccfff;
-  filter: drop-shadow(0 0 8px rgba(79, 195, 255, 0.35));
+  color: #2563eb;
+  filter: none;
 }
 
 .trend-heading h3 {
@@ -319,7 +317,7 @@ function dotStyle(values, index) {
   line-height: 1.2;
   font-weight: 600;
   letter-spacing: 0.6px;
-  color: #edf6ff;
+  color: #1e2a3a;
   white-space: nowrap;
 }
 
@@ -327,7 +325,7 @@ function dotStyle(values, index) {
   margin: 12px 0 0;
   font-size: 13px;
   letter-spacing: 0.2px;
-  color: #93aec9;
+  color: #64748b;
   white-space: nowrap;
 }
 
@@ -344,7 +342,7 @@ function dotStyle(values, index) {
   align-items: center;
   gap: 8px;
   font-size: 12.5px;
-  color: #a9c2dc;
+  color: #64748b;
   white-space: nowrap;
 }
 
@@ -356,13 +354,13 @@ function dotStyle(values, index) {
 }
 
 .legend-dot.total {
-  background: #3fa9ff;
-  box-shadow: 0 0 8px rgba(63, 169, 255, 0.8);
+  background: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
 }
 
 .legend-dot.alert {
-  background: #f6a234;
-  box-shadow: 0 0 8px rgba(246, 162, 52, 0.8);
+  background: #d97706;
+  box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.12);
 }
 
 .range-wrap {
@@ -375,10 +373,10 @@ function dotStyle(values, index) {
   gap: 10px;
   height: 32px;
   padding: 0 11px 0 13px;
-  border: 1px solid rgba(84, 148, 220, 0.4);
+  border: 1px solid #d7e1ee;
   border-radius: 7px;
-  background: rgba(8, 22, 46, 0.6);
-  color: #cfe3f7;
+  background: #ffffff;
+  color: #334155;
   font: inherit;
   font-size: 12.5px;
   letter-spacing: 0.3px;
@@ -388,12 +386,12 @@ function dotStyle(values, index) {
 }
 
 .range-btn:hover {
-  border-color: rgba(112, 190, 255, 0.7);
+  border-color: #2563eb;
   color: #ffffff;
 }
 
 .range-btn .console-icon {
-  color: #7fa9ce;
+  color: #64748b;
 }
 
 .range-menu {
@@ -404,10 +402,10 @@ function dotStyle(values, index) {
   z-index: 8;
   min-width: 122px;
   padding: 5px;
-  border: 1px solid rgba(86, 158, 232, 0.42);
+  border: 1px solid #d7e1ee;
   border-radius: 8px;
-  background: rgba(6, 18, 38, 0.97);
-  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.45);
+  background: #ffffff;
+  box-shadow: 0 14px 32px rgba(15, 23, 42, 0.12);
 }
 
 .range-wrap:hover .range-menu,
@@ -423,7 +421,7 @@ function dotStyle(values, index) {
   border: 0;
   border-radius: 5px;
   background: transparent;
-  color: #c6dcf1;
+  color: #334155;
   font: inherit;
   font-size: 12.5px;
   text-align: left;
@@ -432,12 +430,12 @@ function dotStyle(values, index) {
 }
 
 .range-option:hover {
-  background: rgba(56, 128, 210, 0.2);
+  background: #eff6ff;
 }
 
 .range-option.active {
-  color: #8fe1ff;
-  background: rgba(56, 128, 210, 0.16);
+  color: #2563eb;
+  background: #eff6ff;
 }
 
 .chart-area {
@@ -461,7 +459,7 @@ function dotStyle(values, index) {
   transform: translateY(50%);
   font-size: 12px;
   line-height: 1;
-  color: #7f99b7;
+  color: #94a3b8;
 }
 
 .plot {
@@ -481,14 +479,14 @@ function dotStyle(values, index) {
 }
 
 .grid line {
-  stroke: rgba(120, 170, 225, 0.14);
+  stroke: #e2e8f0;
   stroke-width: 1;
   stroke-dasharray: 3 5;
   vector-effect: non-scaling-stroke;
 }
 
 .grid .v-line {
-  stroke: rgba(120, 170, 225, 0.08);
+  stroke: #eef2f7;
 }
 
 .data-dot {
@@ -502,25 +500,25 @@ function dotStyle(values, index) {
 .data-dot.total {
   width: 7px;
   height: 7px;
-  background: #8fd0ff;
-  border: 1px solid rgba(8, 30, 60, 0.75);
-  box-shadow: 0 0 6px rgba(79, 170, 255, 0.45);
+  background: #2563eb;
+  border: 1px solid #ffffff;
+  box-shadow: 0 1px 4px rgba(37, 99, 235, 0.25);
 }
 
 .data-dot.total.active {
   width: 13px;
   height: 13px;
-  background: #d9f2ff;
-  border: 2px solid #4fb4ff;
-  box-shadow: 0 0 0 5px rgba(63, 169, 255, 0.18), 0 0 16px rgba(63, 169, 255, 0.85);
+  background: #2563eb;
+  border: 2px solid #ffffff;
+  box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.16);
 }
 
 .data-dot.abnormal {
   width: 6px;
   height: 6px;
-  background: #f8a73a;
-  border: 1px solid rgba(40, 24, 6, 0.6);
-  box-shadow: 0 0 6px rgba(246, 162, 52, 0.6);
+  background: #d97706;
+  border: 1px solid #ffffff;
+  box-shadow: 0 1px 4px rgba(217, 119, 6, 0.25);
 }
 
 .active-line {
@@ -528,7 +526,7 @@ function dotStyle(values, index) {
   top: 0;
   bottom: 0;
   width: 0;
-  border-left: 1px dashed rgba(140, 200, 255, 0.55);
+  border-left: 1px dashed #94a3b8;
   transform: translateX(-50%);
   pointer-events: none;
 }
@@ -538,11 +536,11 @@ function dotStyle(values, index) {
   z-index: 4;
   transform: translate(-50%, calc(-100% - 13px));
   padding: 9px 17px;
-  border: 1px solid rgba(96, 170, 250, 0.55);
+  border: 1px solid #d7e1ee;
   border-radius: 8px;
-  background: linear-gradient(180deg, rgba(14, 48, 92, 0.96), rgba(8, 28, 58, 0.96));
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.4), 0 0 18px rgba(42, 124, 222, 0.2);
-  color: #e8f4ff;
+  background: #ffffff;
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.12);
+  color: #1e2a3a;
   font-size: 15px;
   letter-spacing: 0.5px;
   white-space: nowrap;
@@ -563,7 +561,7 @@ function dotStyle(values, index) {
   transform: translateX(-50%);
   font-size: 12px;
   line-height: 1;
-  color: #7f99b7;
+  color: #94a3b8;
   white-space: nowrap;
 }
 </style>

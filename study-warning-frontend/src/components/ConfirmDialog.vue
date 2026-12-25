@@ -80,19 +80,18 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
   display: grid;
   place-items: center;
   padding: 24px;
-  background: rgba(2, 9, 21, 0.66);
-  backdrop-filter: blur(2px);
+  background: rgba(3, 9, 15, 0.74);
 }
 
 .confirm-card {
   width: min(420px, 100%);
   overflow: hidden;
-  border: 1px solid rgba(100, 168, 238, 0.42);
-  border-radius: 13px;
+  border: 1px solid rgba(92, 160, 230, 0.4);
+  border-radius: 14px;
   background:
     radial-gradient(90% 80% at 100% 0%, rgba(41, 110, 190, 0.18), transparent 60%),
-    linear-gradient(180deg, rgba(9, 30, 61, 0.99), rgba(4, 14, 31, 0.99));
-  box-shadow: 0 26px 72px rgba(0, 0, 0, 0.58), 0 0 32px rgba(42, 124, 222, 0.15);
+    linear-gradient(180deg, rgba(8, 27, 55, 0.99), rgba(4, 13, 29, 0.99));
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.62), 0 0 38px rgba(42, 124, 222, 0.14);
   color: #dcebfa;
   font-family: "MiSans", "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
 }

@@ -1,17 +1,17 @@
 :root{
   /* 主色改为偏青绿的 teal 系，与卫星影像的植被色更协调；背景压得更深更中性 */
-  --bg:#04070c;
-  --panel:rgba(10,20,28,.82);
-  --panel2:rgba(8,16,24,.94);
-  --line:rgba(94,234,212,.14);
-  --line-strong:rgba(94,234,212,.38);
+  --bg:#0b1b2e;
+  --panel:#11263d;
+  --panel2:#0e2035;
+  --line:rgba(94,234,212,.18);
+  --line-strong:rgba(94,234,212,.45);
   --cyan:#5eead4;
   --teal:#2dd4bf;
   --amber:#fbbf24;
   --rose:#fb7185;
-  --text:#e2eef6;
-  --muted:#86a3b5;
-  --dim:#4d6678;
+  --text:#e6f1fb;
+  --muted:#a9bdd3;
+  --dim:#6f8aa3;
 }
 *{box-sizing:border-box;margin:0;padding:0}
 
@@ -24,20 +24,20 @@ html.dark{
   --el-color-primary-light-8:#134e4a;
   --el-color-primary-light-9:#0f3b38;
   --el-color-primary-dark-2:#14b8a6;
-  --el-bg-color:#07131d;
-  --el-bg-color-page:#050c14;
-  --el-bg-color-overlay:#0a1a26;
-  --el-text-color-primary:#dcebf7;
-  --el-text-color-regular:#c6e0f0;
-  --el-text-color-secondary:#7e9aaf;
-  --el-text-color-placeholder:#4c667a;
-  --el-border-color:rgba(94,234,212,.26);
-  --el-border-color-light:rgba(94,234,212,.16);
-  --el-border-color-lighter:rgba(94,234,212,.12);
-  --el-fill-color:#0b1c2a;
-  --el-fill-color-light:rgba(94,234,212,.08);
-  --el-fill-color-blank:#07131d;
-  --el-mask-color:rgba(3,9,15,.72);
+  --el-bg-color:#0e2035;
+  --el-bg-color-page:#0b1b2e;
+  --el-bg-color-overlay:#11263d;
+  --el-text-color-primary:#e6f1fb;
+  --el-text-color-regular:#c9dcef;
+  --el-text-color-secondary:#8fa6bb;
+  --el-text-color-placeholder:#607a91;
+  --el-border-color:rgba(94,234,212,.28);
+  --el-border-color-light:rgba(94,234,212,.18);
+  --el-border-color-lighter:rgba(94,234,212,.14);
+  --el-fill-color:#11263d;
+  --el-fill-color-light:rgba(94,234,212,.1);
+  --el-fill-color-blank:#0e2035;
+  --el-mask-color:rgba(3,9,15,.62);
   --el-font-size-base:12px;
   --el-font-family:"MiSans","PingFang SC","Microsoft YaHei","Segoe UI",sans-serif;
   --el-border-radius-base:7px;
@@ -53,12 +53,10 @@ body{
 
 /* ── 视口与缩放舞台 ───────────────────── */
 .viewport{
-  position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
-  background:#04090f;overflow:hidden;
+  position:fixed;inset:0;background:#0b1b2e;overflow:hidden;
 }
 .stage{
-  position:relative;height:1080px;flex:none;
-  transform-origin:center center;
+  position:relative;width:100%;height:100%;
 }
 
 /* ── 背景层 ───────────────────────────── */
@@ -67,7 +65,7 @@ body{
     radial-gradient(1200px 620px at 50% -10%, rgba(45,212,191,.10), transparent 70%),
     radial-gradient(900px 520px at 8% 108%, rgba(94,234,212,.08), transparent 70%),
     radial-gradient(900px 520px at 94% 104%, rgba(251,191,36,.05), transparent 70%),
-    linear-gradient(180deg,#050c14 0%,#04090f 55%,#03070c 100%);
+    linear-gradient(180deg,#10263f 0%,#0b1b2e 55%,#07182a 100%);
 }
 .bg:after{content:"";position:absolute;inset:0;
   background-image:
@@ -77,8 +75,8 @@ body{
   mask-image:radial-gradient(circle at 50% 30%, #000 40%, transparent 88%);
 }
 
-/* 宽度跟随 .stage（舞台宽度由 App.vue 按窗口反算），高度固定 1080；底栏已移除，主区占满剩余高度 */
-.screen{position:relative;z-index:1;width:100%;height:1080px;display:grid;grid-template-rows:88px minmax(0,1fr)}
+/* 尺寸由 autofit.js 的舞台决定，主区占满剩余高度 */
+.screen{position:relative;z-index:1;width:100%;height:100%;display:grid;grid-template-rows:88px minmax(0,1fr)}
 
 /* ── 顶部 ─────────────────────────────── */
 header{position:relative;display:flex;align-items:center;padding:0 26px;gap:20px}
@@ -87,6 +85,8 @@ header:before{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;
     rgba(94,234,212,.5) 78%,transparent)}
 header:after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:30px;
   background:linear-gradient(180deg,rgba(94,234,212,.14),transparent);pointer-events:none}
+/* 弹窗标题也是 <header> 标签，屏蔽大屏顶部的青色装饰线和渐变 */
+.el-dialog__header::before,.el-dialog__header::after{content:none;display:none}
 
 /*
  * 标题：相对 header 水平 + 垂直绝对居中；左右两侧内容不再影响它的位置。
@@ -207,7 +207,7 @@ header:after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:30px
 /* 时间轴面板高度：圆点 + 一行时间，上下各留 ~17px，别让面板显得空 */
 .col.mid{grid-template-rows:minmax(0,1fr) 68px}
 
-.panel{position:relative;background:linear-gradient(180deg,var(--panel),rgba(7,18,30,.82));
+.panel{position:relative;background:linear-gradient(180deg,var(--panel),rgba(14,32,53,.86));
   border:1px solid var(--line);border-radius:10px;min-height:0;display:flex;flex-direction:column}
 .panel:before{content:"";position:absolute;left:0;top:0;width:16px;height:16px;
   border-left:1.5px solid rgba(94,234,212,.7);border-top:1.5px solid rgba(94,234,212,.7);

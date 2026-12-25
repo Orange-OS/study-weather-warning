@@ -211,7 +211,7 @@ function go(routeName) {
               <stop offset="1" stop-color="#2fb7a4" />
             </linearGradient>
           </defs>
-          <circle cx="48" cy="48" r="34" fill="none" stroke="rgba(60,130,180,.28)" stroke-width="6" />
+          <circle cx="48" cy="48" r="34" fill="none" stroke="rgba(37,99,235,.15)" stroke-width="6" />
           <circle
             cx="48"
             cy="48"
@@ -379,10 +379,8 @@ function go(routeName) {
   padding: 17px 20px 14px;
   border: 1px solid rgba(var(--accent-rgb), 0.34);
   border-radius: 14px;
-  background: linear-gradient(155deg, rgba(14, 36, 66, 0.88) 0%, rgba(8, 22, 46, 0.8) 58%, rgba(6, 17, 38, 0.74) 100%);
-  box-shadow:
-    inset 0 1px 0 rgba(150, 205, 255, 0.12),
-    0 14px 32px rgba(0, 0, 0, 0.25);
+  background: #ffffff;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.06);
   backdrop-filter: blur(8px);
   color: inherit;
   font: inherit;
@@ -405,9 +403,7 @@ function go(routeName) {
 .kpi-card:hover {
   border-color: rgba(var(--accent-rgb), 0.72);
   transform: translateY(-2px);
-  box-shadow:
-    0 18px 38px rgba(0, 0, 0, 0.32),
-    0 0 26px rgba(var(--accent-rgb), 0.15);
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.1);
 }
 
 .kpi-card:focus-visible {
@@ -415,10 +411,10 @@ function go(routeName) {
   outline-offset: 2px;
 }
 
-.tone-cyan { --accent-rgb: 79, 195, 255; }
-.tone-blue { --accent-rgb: 77, 151, 255; }
-.tone-amber { --accent-rgb: 246, 169, 75; }
-.tone-teal { --accent-rgb: 57, 214, 184; }
+.tone-cyan { --accent-rgb: 2, 132, 199; }
+.tone-blue { --accent-rgb: 37, 99, 235; }
+.tone-amber { --accent-rgb: 217, 119, 6; }
+.tone-teal { --accent-rgb: 13, 148, 136; }
 
 .kpi-head {
   position: relative;
@@ -437,7 +433,7 @@ function go(routeName) {
   justify-content: center;
   border: 1px solid rgba(var(--accent-rgb), 0.55);
   border-radius: 11px;
-  background: radial-gradient(circle at 32% 26%, rgba(var(--accent-rgb), 0.28), rgba(7, 22, 44, 0.4));
+  background: radial-gradient(circle at 32% 26%, rgba(var(--accent-rgb), 0.14), #ffffff);
   box-shadow: inset 0 0 18px rgba(var(--accent-rgb), 0.16);
   color: rgb(var(--accent-rgb));
 }
@@ -445,7 +441,7 @@ function go(routeName) {
 .kpi-title {
   font-size: 15.5px;
   letter-spacing: 0.5px;
-  color: #b6d0e9;
+  color: #64748b;
   white-space: nowrap;
 }
 
@@ -464,15 +460,15 @@ function go(routeName) {
   line-height: 1;
   font-weight: 600;
   letter-spacing: 0.5px;
-  color: #f5faff;
-  text-shadow: 0 0 18px rgba(var(--accent-rgb), 0.24);
+  color: #1e2a3a;
+  text-shadow: none;
 }
 
 .kpi-value small {
   font-family: "Bahnschrift", "DIN Alternate", "Segoe UI", sans-serif;
   font-size: 16px;
   letter-spacing: 0.3px;
-  color: #9db7d3;
+  color: #64748b;
 }
 
 .kpi-note {
@@ -483,22 +479,22 @@ function go(routeName) {
   gap: 8px;
   margin-top: 9px;
   font-size: 13px;
-  color: #9db7d3;
+  color: #64748b;
   white-space: nowrap;
 }
 
 .kpi-note .ok {
-  color: #b9d6ef;
+  color: #475569;
 }
 
 .kpi-note .up {
   font-style: normal;
   font-weight: 600;
-  color: #42e0a5;
+  color: #16a34a;
 }
 
 .kpi-note .trend-up {
-  color: #42e0a5;
+  color: #16a34a;
   font-weight: 500;
 }
 
@@ -506,8 +502,8 @@ function go(routeName) {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #42e0a5;
-  box-shadow: 0 0 8px rgba(66, 224, 165, 0.85);
+  background: #16a34a;
+  box-shadow: 0 0 8px rgba(22, 163, 74, 0.35);
 }
 
 .warn-badge {
@@ -515,10 +511,10 @@ function go(routeName) {
   align-items: center;
   height: 21px;
   padding: 0 8px;
-  border: 1px solid rgba(246, 169, 75, 0.5);
+  border: 1px solid rgba(217, 119, 6, 0.35);
   border-radius: 4px;
-  background: rgba(246, 169, 75, 0.12);
-  color: #f6b25d;
+  background: rgba(217, 119, 6, 0.1);
+  color: #b45309;
   font-size: 11.5px;
 }
 
@@ -536,10 +532,10 @@ function go(routeName) {
   align-items: center;
   height: 26px;
   padding: 0 10px;
-  border: 1px solid rgba(150, 180, 215, 0.32);
+  border: 1px solid #d7e1ee;
   border-radius: 4px;
-  background: rgba(20, 45, 80, 0.38);
-  color: #c6daee;
+  background: #f1f5f9;
+  color: #475569;
   font-size: 12px;
   white-space: nowrap;
 }
@@ -553,11 +549,11 @@ function go(routeName) {
   justify-content: space-between;
   gap: 10px;
   font-size: 12px;
-  color: #8ba7c4;
+  color: #64748b;
 }
 
 .kpi-foot .trend-up {
-  color: #42e0a5;
+  color: #16a34a;
   font-weight: 500;
 }
 
@@ -618,7 +614,7 @@ function go(routeName) {
 }
 
 .ring-text {
-  fill: #9ff2e6;
+  fill: #0d9488;
   font-family: "Bahnschrift", "DIN Alternate", "Segoe UI", sans-serif;
   font-size: 15px;
   font-weight: 600;
@@ -653,10 +649,8 @@ function go(routeName) {
   overflow: hidden;
   border: 1px solid var(--console-line);
   border-radius: 14px;
-  background: linear-gradient(160deg, rgba(11, 31, 58, 0.86), rgba(6, 18, 38, 0.8));
-  box-shadow:
-    inset 0 1px 0 rgba(130, 190, 245, 0.1),
-    0 16px 38px rgba(0, 0, 0, 0.26);
+  background: #ffffff;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.06);
   backdrop-filter: blur(8px);
 }
 
@@ -684,14 +678,14 @@ function go(routeName) {
   line-height: 1.2;
   font-weight: 600;
   letter-spacing: 0.6px;
-  color: #edf6ff;
+  color: #1e2a3a;
   white-space: nowrap;
 }
 
 .title-icon {
   flex: none;
-  color: #7ccfff;
-  filter: drop-shadow(0 0 8px rgba(79, 195, 255, 0.35));
+  color: #2563eb;
+  filter: none;
 }
 
 .more-link {
@@ -701,7 +695,7 @@ function go(routeName) {
   padding: 2px 0;
   border: 0;
   background: none;
-  color: #9fc4e8;
+  color: #2563eb;
   font: inherit;
   font-size: 13px;
   letter-spacing: 0.2px;
@@ -711,11 +705,11 @@ function go(routeName) {
 }
 
 .more-link:hover {
-  color: #e8f6ff;
+  color: #1d4ed8;
 }
 
 .more-link .console-icon {
-  color: #86adda;
+  color: #2563eb;
 }
 
 /* ── 站点状态 ───────────────────────────────────────────── */
@@ -736,7 +730,7 @@ function go(routeName) {
   grid-template-columns: 10px minmax(0, 1fr) 48px 74px 72px;
   align-items: center;
   column-gap: 10px;
-  border-bottom: 1px solid rgba(90, 140, 200, 0.12);
+  border-bottom: 1px solid #eef2f7;
 }
 
 .station-row:last-child {
@@ -747,13 +741,13 @@ function go(routeName) {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #35d6a4;
-  box-shadow: 0 0 9px rgba(53, 214, 164, 0.9);
+  background: #16a34a;
+  box-shadow: 0 0 9px rgba(22, 163, 74, 0.3);
 }
 
 .status-dot.off {
-  background: #ff6b6b;
-  box-shadow: 0 0 9px rgba(255, 107, 107, 0.9);
+  background: #dc2626;
+  box-shadow: 0 0 9px rgba(220, 38, 38, 0.3);
 }
 
 .station-name {
@@ -769,7 +763,7 @@ function go(routeName) {
   line-height: 1.1;
   font-weight: 500;
   letter-spacing: 0.3px;
-  color: #e4f0fc;
+  color: #1e2a3a;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -778,7 +772,7 @@ function go(routeName) {
   overflow: hidden;
   font-size: 12px;
   line-height: 1.1;
-  color: #829bb8;
+  color: #64748b;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -789,25 +783,25 @@ function go(routeName) {
   justify-content: center;
   width: 46px;
   height: 22px;
-  border: 1px solid rgba(56, 204, 150, 0.48);
+  border: 1px solid rgba(22, 163, 74, 0.35);
   border-radius: 4px;
-  background: rgba(38, 196, 138, 0.1);
-  color: #4fe0a8;
+  background: rgba(22, 163, 74, 0.1);
+  color: #16a34a;
   font-size: 11.5px;
   white-space: nowrap;
 }
 
 .station-state.off {
-  border-color: rgba(255, 107, 107, 0.48);
-  background: rgba(255, 107, 107, 0.1);
-  color: #ff8f8f;
+  border-color: rgba(220, 38, 38, 0.35);
+  background: rgba(220, 38, 38, 0.1);
+  color: #dc2626;
 }
 
 .station-value {
   font-family: "Bahnschrift", "DIN Alternate", "Segoe UI", sans-serif;
   font-size: 13.5px;
   letter-spacing: 0.2px;
-  color: #d3e3f3;
+  color: #475569;
   text-align: right;
   white-space: nowrap;
 }
@@ -820,7 +814,7 @@ function go(routeName) {
   gap: 10px;
   padding: 0 22px;
   font-size: 13px;
-  color: #9fb9d4;
+  color: #64748b;
 }
 
 .station-total {
@@ -836,8 +830,8 @@ function go(routeName) {
   height: 7px;
   flex: none;
   border-radius: 50%;
-  background: #35d6a4;
-  box-shadow: 0 0 8px rgba(53, 214, 164, 0.85);
+  background: #16a34a;
+  box-shadow: 0 0 8px rgba(22, 163, 74, 0.3);
 }
 
 .station-bar {
@@ -846,15 +840,15 @@ function go(routeName) {
   height: 6px;
   overflow: hidden;
   border-radius: 4px;
-  background: rgba(52, 110, 180, 0.3);
+  background: #e2e8f0;
 }
 
 .station-bar i {
   display: block;
   height: 100%;
   border-radius: 4px;
-  background: linear-gradient(90deg, #2665b8 0%, #3ea6ea 45%, #7fe3ff 100%);
-  box-shadow: 0 0 10px rgba(79, 195, 255, 0.5);
+  background: linear-gradient(90deg, #2563eb 0%, #60a5fa 100%);
+  box-shadow: none;
 }
 
 /* ── 最近任务 ───────────────────────────────────────────── */
@@ -868,17 +862,17 @@ function go(routeName) {
   align-items: center;
   column-gap: 8px;
   height: 44px;
-  border-bottom: 1px solid rgba(90, 140, 200, 0.1);
+  border-bottom: 1px solid #eef2f7;
   font-size: 14px;
-  color: #cfe1f3;
+  color: #334155;
 }
 
 .task-row.task-head {
   height: 30px;
-  border-bottom-color: rgba(90, 140, 200, 0.14);
+  border-bottom-color: #e2e8f0;
   font-size: 12px;
   letter-spacing: 0.3px;
-  color: #7f9bbb;
+  color: #94a3b8;
 }
 
 .task-row:last-child {
@@ -909,10 +903,10 @@ function go(routeName) {
   color: rgb(var(--tone-rgb));
 }
 
-.t-blue { --tone-rgb: 84, 160, 255; }
-.t-amber { --tone-rgb: 246, 169, 75; }
-.t-violet { --tone-rgb: 154, 130, 255; }
-.t-cyan { --tone-rgb: 66, 214, 230; }
+.t-blue { --tone-rgb: 37, 99, 235; }
+.t-amber { --tone-rgb: 217, 119, 6; }
+.t-violet { --tone-rgb: 124, 58, 237; }
+.t-cyan { --tone-rgb: 2, 132, 199; }
 
 .type-chip {
   display: inline-flex;
@@ -931,7 +925,7 @@ function go(routeName) {
   font-family: "Bahnschrift", "DIN Alternate", "Segoe UI", sans-serif;
   font-size: 13.5px;
   letter-spacing: 0.3px;
-  color: #c9dced;
+  color: #475569;
   white-space: nowrap;
 }
 
@@ -949,10 +943,10 @@ function go(routeName) {
   gap: 4px;
   height: 22px;
   padding: 0 8px;
-  border: 1px solid rgba(56, 204, 150, 0.48);
+  border: 1px solid rgba(22, 163, 74, 0.35);
   border-radius: 4px;
-  background: rgba(38, 196, 138, 0.1);
-  color: #4fe0a8;
+  background: rgba(22, 163, 74, 0.1);
+  color: #16a34a;
   font-size: 11.5px;
 }
 
@@ -960,7 +954,7 @@ function go(routeName) {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  color: #7fc9ff;
+  color: #2563eb;
   font-size: 12px;
 }
 
@@ -968,8 +962,8 @@ function go(routeName) {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #4fb4ff;
-  box-shadow: 0 0 8px rgba(79, 180, 255, 0.9);
+  background: #2563eb;
+  box-shadow: 0 0 8px rgba(37, 99, 235, 0.25);
 }
 
 .run-progress {
@@ -978,22 +972,22 @@ function go(routeName) {
   height: 5px;
   overflow: hidden;
   border-radius: 3px;
-  background: rgba(52, 110, 180, 0.32);
+  background: #e2e8f0;
 }
 
 .run-progress i {
   display: block;
   height: 100%;
   border-radius: 3px;
-  background: linear-gradient(90deg, #2f8fe0, #6fd4ff);
-  box-shadow: 0 0 8px rgba(79, 195, 255, 0.55);
+  background: linear-gradient(90deg, #2563eb, #60a5fa);
+  box-shadow: none;
 }
 
 .run-percent {
   font-family: "Bahnschrift", "DIN Alternate", "Segoe UI", sans-serif;
   font-size: 10.5px;
   font-style: normal;
-  color: #8fb1d2;
+  color: #64748b;
 }
 
 /* ── 公告通知 ───────────────────────────────────────────── */
@@ -1013,7 +1007,7 @@ function go(routeName) {
   display: flex;
   align-items: center;
   gap: 16px;
-  border-bottom: 1px solid rgba(90, 140, 200, 0.1);
+  border-bottom: 1px solid #eef2f7;
 }
 
 .notice-item:last-child {
@@ -1038,7 +1032,7 @@ function go(routeName) {
   flex: none;
   border-radius: 50%;
   background: rgb(var(--tone-rgb));
-  box-shadow: 0 0 8px rgba(var(--tone-rgb), 0.8);
+  box-shadow: 0 0 6px rgba(var(--tone-rgb), 0.25);
 }
 
 .notice-line b {
@@ -1048,7 +1042,7 @@ function go(routeName) {
   line-height: 1.2;
   font-weight: 600;
   letter-spacing: 0.3px;
-  color: #e6f1fc;
+  color: #1e2a3a;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -1072,7 +1066,7 @@ function go(routeName) {
   overflow: hidden;
   font-size: 12px;
   letter-spacing: 0.2px;
-  color: #8fa9c4;
+  color: #64748b;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -1081,7 +1075,7 @@ function go(routeName) {
   flex: none;
   font-family: "Bahnschrift", "DIN Alternate", "Segoe UI", sans-serif;
   font-size: 12px;
-  color: #7f99b7;
+  color: #94a3b8;
   white-space: nowrap;
 }
 </style>

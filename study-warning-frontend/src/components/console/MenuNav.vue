@@ -111,7 +111,7 @@ function containsCurrent(nodes, routeName) {
   border: 1px solid transparent;
   border-radius: 8px;
   background: transparent;
-  color: #b8cfe6;
+  color: #334155;
   font: inherit;
   font-size: 16px;
   letter-spacing: 0.4px;
@@ -128,7 +128,7 @@ function containsCurrent(nodes, routeName) {
 
 .menu-nav-item > :first-child {
   flex: none;
-  color: #93b9dc;
+  color: #64748b;
 }
 
 .menu-nav-item > span {
@@ -141,34 +141,34 @@ function containsCurrent(nodes, routeName) {
 
 .menu-nav-item .nav-arrow {
   flex: none;
-  color: #6b8fb0;
+  color: #94a3b8;
   transition: transform 0.16s, color 0.16s;
 }
 
 .menu-nav-item:hover {
-  color: #eef8ff;
-  background: rgba(64, 138, 220, 0.12);
+  color: #2563eb;
+  background: #eff6ff;
 }
 
 .menu-nav-item:hover > :first-child {
-  color: #a9d8ff;
+  color: #2563eb;
 }
 
 .menu-nav-item:hover .nav-arrow {
-  color: #a9d8ff;
+  color: #2563eb;
   transform: translateX(2px);
 }
 
 .menu-nav-item.active {
   color: #ffffff;
-  border-color: rgba(94, 180, 252, 0.55);
-  background: linear-gradient(90deg, rgba(38, 112, 200, 0.72) 0%, rgba(18, 76, 154, 0.4) 62%, rgba(10, 48, 104, 0.12) 100%);
-  box-shadow: inset 0 1px 0 rgba(166, 216, 255, 0.22), 0 0 22px rgba(42, 124, 222, 0.24);
+  border-color: #2563eb;
+  background: linear-gradient(90deg, #2563eb 0%, #1d4ed8 100%);
+  box-shadow: 0 6px 16px rgba(37, 99, 235, 0.18);
 }
 
 .menu-nav-item.active > :first-child {
-  color: #86e0ff;
-  filter: drop-shadow(0 0 8px rgba(79, 195, 255, 0.55));
+  color: #ffffff;
+  filter: none;
 }
 
 .menu-nav-group {
@@ -185,7 +185,7 @@ function containsCurrent(nodes, routeName) {
   border: 1px solid transparent;
   border-radius: 8px;
   background: transparent;
-  color: #9fbfdd;
+  color: #475569;
   font: inherit;
   font-size: 14px;
   letter-spacing: 0.6px;
@@ -196,7 +196,7 @@ function containsCurrent(nodes, routeName) {
 
 .menu-nav-group-btn > .console-icon:first-child {
   flex: none;
-  color: #7fa8cd;
+  color: #64748b;
 }
 
 .menu-nav-group-btn > span {
@@ -209,7 +209,7 @@ function containsCurrent(nodes, routeName) {
 
 .menu-nav-group-btn .group-chevron {
   flex: none;
-  color: #6f94b6;
+  color: #94a3b8;
   transition: transform 0.18s ease, color 0.16s;
 }
 
@@ -218,20 +218,20 @@ function containsCurrent(nodes, routeName) {
 }
 
 .menu-nav-group-btn:hover {
-  background: rgba(64, 138, 220, 0.1);
-  color: #d9edff;
+  background: #eff6ff;
+  color: #1e2a3a;
 }
 
 .menu-nav-group-btn:hover > .console-icon:first-child {
-  color: #a9d8ff;
+  color: #2563eb;
 }
 
 .menu-nav-group-btn.contains-active {
-  color: #d4ebff;
+  color: #334155;
 }
 
 .menu-nav-group-btn.contains-active > .console-icon:first-child {
-  color: #87d5ff;
+  color: #2563eb;
 }
 
 .menu-nav-children {
@@ -240,7 +240,7 @@ function containsCurrent(nodes, routeName) {
   gap: 2px;
   margin: 1px 0 7px 18px;
   padding-left: 10px;
-  border-left: 1px solid rgba(97, 160, 226, 0.2);
+  border-left: 1px solid #e2e8f0;
 }
 
 .menu-nav-children .menu-nav-group-btn {
