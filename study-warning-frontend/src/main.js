@@ -1,4 +1,5 @@
 import { createApp } from 'vue'
+import autofit from 'autofit.js'
 import './styles/fonts.css'
 import 'maplibre-gl/dist/maplibre-gl.css'
 // Element Plus 暗色主题变量（组件本体由 unplugin 按需引入）
@@ -43,3 +44,12 @@ setAuthFailureHandler((err) => {
 })
 
 createApp(App).use(router).mount('#app')
+
+// 全站统一按 1920×1080 设计稿等比缩放；挂在 body 上，Element Plus 传送到 body 的弹层也会一起缩放
+autofit.init({
+  el: 'body',
+  dw: 1920,
+  dh: 1080,
+  resize: true,
+  limit: 0
+})

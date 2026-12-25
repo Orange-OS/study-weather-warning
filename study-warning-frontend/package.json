@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@element-plus/icons-vue": "^2.3.2",
+    "autofit.js": "^3.2.8",
     "cesium": "^1.148.1",
     "element-plus": "^2.14.9",
     "maplibre-gl": "^4.7.1",

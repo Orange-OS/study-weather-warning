@@ -16,15 +16,6 @@ const userRole = computed(() => {
   const names = session.roles.map((role) => role.name).filter(Boolean)
   return names.length ? names.join(' / ') : '已登录用户'
 })
-/** 平面满幅：宽、高分别按 1920×1080 反算缩放比，任何窗口都铺满且没有黑边 */
-const scaleX = ref(1)
-const scaleY = ref(1)
-
-function fit() {
-  scaleX.value = (window.innerWidth || 1920) / 1920
-  scaleY.value = (window.innerHeight || 1080) / 1080
-}
-
 const toast = ref('')
 let toastTimer = null
 
@@ -172,15 +163,12 @@ function openModule(item) {
 }
 
 onMounted(() => {
-  fit()
-  window.addEventListener('resize', fit)
   clockTimer = window.setInterval(() => {
     now.value = new Date()
   }, 1000)
 })
 
 onBeforeUnmount(() => {
-  window.removeEventListener('resize', fit)
   window.clearInterval(clockTimer)
   window.clearTimeout(toastTimer)
 })
@@ -188,7 +176,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="portal-page" translate="no">
-    <div class="portal-stage" :style="{ transform: `translate(-50%, -50%) scale(${scaleX}, ${scaleY})` }">
+    <div class="portal-stage">
       <!-- 整页背景切图：山塔与桥一次成型，随舞台一起缩放，不单独做 transform -->
       <img class="portal-bg" src="../assets/images/portal-bg.png" alt="" aria-hidden="true" />
 
@@ -412,17 +400,15 @@ onBeforeUnmount(() => {
 }
 .portal-stage {
   position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 1920px;
-  height: 1080px;
-  transform-origin: center;
+  inset: 0;
+  width: 100%;
+  height: 100%;
 }
 .portal-bg {
   position: absolute;
   inset: 0;
-  width: 1920px;
-  height: 1080px;
+  width: 100%;
+  height: 100%;
   object-fit: cover;
   z-index: 0;
   pointer-events: none;

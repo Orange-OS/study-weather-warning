@@ -1,16 +1,12 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import ConsoleIcon from '../components/console/ConsoleIcon.vue'
-import { useConsoleStage } from '../composables/useConsoleStage'
 import { login } from '../auth/session'
 import { safeRedirect } from '../auth/redirect'
 
 const router = useRouter()
 const route = useRoute()
-const { scale, stageWidth, stageHeight } = useConsoleStage()
-/** 视口比 16:9 更高时，舞台向下延展，登录卡跟着下移以保持视觉居中 */
-const cardTop = computed(() => 196 + Math.max(0, (stageHeight.value - 1080) / 2))
 
 const form = reactive({
   username: '',
@@ -107,21 +103,13 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="login-page">
-    <div
-      class="login-stage"
-      :style="{
-        width: `${stageWidth}px`,
-        height: `${stageHeight}px`,
-        transform: `translate(-50%, -50%) scale(${scale})`
-      }"
-    >
+    <div class="login-stage">
       <div class="login-bg" aria-hidden="true"></div>
       <div class="login-vignette" aria-hidden="true"></div>
 
       <section
         class="login-card"
         :class="{ 'is-shaking': shaking }"
-        :style="{ top: `${cardTop}px` }"
         aria-labelledby="login-title"
       >
         <svg
@@ -351,17 +339,16 @@ onBeforeUnmount(() => {
 
 .login-stage {
   position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 1920px;
-  height: 1080px;
-  transform-origin: center center;
+  inset: 0;
+  width: 100%;
+  height: 100%;
 }
 
 .login-card {
   position: absolute;
   left: 50%;
-  top: 196px;
+  /* 1080 高时位于 196px；舞台因屏幕比例变高时保持视觉居中 */
+  top: calc(50% - 344px);
   width: 560px;
   height: 622px;
   transform: translateX(-50%);

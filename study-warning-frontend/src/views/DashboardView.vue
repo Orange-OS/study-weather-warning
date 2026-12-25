@@ -48,8 +48,6 @@ const mapFull = ref(true)
 /** 当前展示模式：observed（实况）| forecast（预报），由底部时间轴的切换按钮控制 */
 const mapMode = ref('observed')
 const ready = ref(false)
-const scale = ref(1)
-const stageWidth = ref(1920)
 /** 地图当前着色要素 */
 const activeElementKey = ref('temperature')
 /** 各要素已保存的色卡（按 element key 存放） */
@@ -194,49 +192,20 @@ async function refresh() {
   if (!ready.value) ready.value = true
 }
 
-/**
- * 大屏适配策略：
- *  - 高度固定 1080，按窗口高度算缩放比，保证纵向永远铺满；
- *  - 舞台宽度按「窗口宽 / 缩放比」反算，于是横向也永远铺满，
- *    多出来的宽度全部给中间列（左右两列固定 400），不会出现左右黑边；
- *  - 宽度限制在 1366~3840，竖屏等极端比例退化为居中留边，避免左列被压塌。
- */
-function fit() {
-  const raw = window.innerHeight / 1080
-  const s = Math.max(0.3, Math.min(4, raw))
-  let width = window.innerWidth / s
-  let scaleToUse = s
-  // 窗口过窄（竖屏/小窗）时按高度缩放会把左列挤塌，这时改为以最小宽度 1366 反算缩放
-  if (width < 1366) {
-    width = 1366
-    scaleToUse = window.innerWidth / 1366
-  }
-  // 超宽屏不超过 3840，避免中间列被拉得过于扁平
-  width = Math.min(width, 3840)
-  if (width === 3840 && window.innerWidth / scaleToUse > 3840) {
-    scaleToUse = window.innerWidth / 3840
-  }
-  scale.value = Number(scaleToUse.toFixed(4))
-  stageWidth.value = Math.round(width)
-}
-
 onMounted(() => {
-  fit()
-  window.addEventListener('resize', fit)
   refresh()
   refreshColorScales()
   refreshTimer = setInterval(refresh, 60_000)
 })
 
 onBeforeUnmount(() => {
-  window.removeEventListener('resize', fit)
   clearInterval(refreshTimer)
 })
 </script>
 
 <template>
   <div class="viewport">
-    <div class="stage" :style="{ width: stageWidth + 'px', transform: `scale(${scale})` }">
+    <div class="stage">
       <div class="bg"></div>
 
       <div class="screen" :class="{ 'map-full': mapFull }">
