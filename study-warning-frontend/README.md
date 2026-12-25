@@ -1,6 +1,6 @@
 # study-warning-frontend
 
-石家庄市气象监测与预警大屏，**Vue 3 + Vite + MapLibre GL JS**，固定 1920×1080 等比缩放适配任意屏幕。
+石家庄市气象监测与预警大屏，**Vue 3 + Vite + MapLibre GL JS**，由 `autofit.js` 按 1920×1080 设计稿等比缩放适配任意屏幕。
 
 当前入口为 `/login` 登录页与 `/portal` 业务门户，登录由后端 Sa-Token 校验；除登录页外所有页面都要求登录，后台管理页还需要角色授予菜单和权限。
 
@@ -14,6 +14,7 @@
 | MapLibre GL JS | 4.7 | 中间地图、热力层、点位标注 |
 | CesiumJS | 1.148 | 独立三维气象页的卫星地球、区县面与站点图层 |
 | Element Plus | 2.14 | 交互控件（按钮/浮层/单选/复选/标签/提示），按需引入 + 暗色主题定制 |
+| autofit.js | 3.2 | 全站 1920×1080 设计稿等比缩放适配 |
 
 ### Element Plus 的接入方式
 
@@ -45,7 +46,6 @@ study-warning-frontend/
 │   ├── views/ChangePasswordView.vue 首次登录/被重置后的强制改密页
 │   ├── views/admin/            后台壳层、用户/角色/菜单/权限与色卡管理页
 │   ├── views/PortalPage.vue    业务门户（顶栏 + 大屏入口 + 业务模块 + 状态栏）
-│   ├── composables/useConsoleStage.js  1920×1080 等比舞台
 │   ├── views/DashboardView.vue 大屏骨架 + 60s 轮询
 │   ├── cesium/                 Cesium 三维地图页与场景代码
 │   ├── api/http.js             统一请求封装：Bearer 令牌、401 跳转与错误解析
@@ -96,10 +96,10 @@ npm run dev
 - 门户跳转：三张大屏中「气象监测大屏」进入 `/dashboard`，业务模块中「色卡管理」进入 `/admin/color-scales`；
   预警指挥大屏、气象服务大屏、新增大屏和其余业务模块暂以提示告知「将在后续阶段接入」
 - 顶栏「监测预警」同样进入 `/dashboard`，其余主导航项与「全部模块」暂时只给提示
-- 两页均为平面满幅：门户按「窗口宽 ÷ 1920、窗口高 ÷ 1080」分别拉伸，非 16:9 窗口也铺满且无黑边；
-  登录页仍按等比缩放并向外延展背景
+- 全站（登录页、门户、大屏、后台）统一由 `main.js` 中的 `autofit.js` 按 1920×1080 设计稿等比缩放，
+  非 16:9 窗口由舞台宽/高向外延展铺满，不再由页面各自监听 resize 计算缩放
 - 门户只使用一张整页背景切图 `portal-bg.png`（1920×1080，太行山须弥塔 + 赵州桥水面），作为舞台第一层
-  `position:absolute; inset:0; width:1920px; height:1080px; object-fit:cover; z-index:0` 铺满，随舞台一起缩放；
+  `position:absolute; inset:0; width:100%; height:100%; object-fit:cover; z-index:0` 铺满，随舞台一起缩放；
   登录页背景也使用同一张 `portal-bg.png`
 - 标题、导航、卡片、状态栏全部由代码绘制并叠在背景之上，卡片底色 `rgba(10,22,36,.72)` 半透明；
   不拼接顶部带 / 底部带，不使用卡片切图或标题文字图片
