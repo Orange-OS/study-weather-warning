@@ -2,6 +2,7 @@
 import { onMounted, reactive, ref } from 'vue'
 import { userApi } from '../../api/system'
 import { authState, can } from '../../auth/session'
+import { confirmAction } from '../../composables/useConfirm'
 import { notify, notifyError } from '../../composables/useNotice'
 
 const session = authState()
@@ -162,6 +163,13 @@ async function savePassword() {
 }
 
 async function removeUser(row) {
+  const confirmed = await confirmAction({
+    title: '删除用户',
+    message: `确定删除用户「${row.nickname || row.username}」吗？该操作不可撤销。`,
+    confirmText: '删除',
+    tone: 'danger'
+  })
+  if (!confirmed) return
   try {
     await userApi.remove(row.id)
     notify('用户已删除', 'success')
@@ -273,15 +281,15 @@ onMounted(load)
                 >
                   重置密码
                 </el-button>
-                <el-popconfirm
+                <el-button
                   v-if="can('system:user:delete') && row.id !== currentUserId()"
-                  title="确定删除这个用户吗？"
-                  @confirm="removeUser(row)"
+                  link
+                  type="danger"
+                  size="small"
+                  @click="removeUser(row)"
                 >
-                  <template #reference>
-                    <el-button link type="danger" size="small">删除</el-button>
-                  </template>
-                </el-popconfirm>
+                  删除
+                </el-button>
                 <span v-if="row.id === currentUserId()" class="mgmt-tag">当前</span>
               </div>
             </template>
@@ -306,6 +314,7 @@ onMounted(load)
       :title="editingId ? '编辑用户' : '新增用户'"
       width="480px"
       class="mgmt-dialog"
+      :lock-scroll="false"
       append-to-body
     >
       <el-form label-width="88px" @submit.prevent>
@@ -345,6 +354,7 @@ onMounted(load)
       :title="`分配角色 · ${roleTarget?.nickname || ''}`"
       width="520px"
       class="mgmt-dialog"
+      :lock-scroll="false"
       append-to-body
     >
       <p class="mgmt-form-tip">账号的角色变更在下一次请求时立即影响菜单和接口权限。</p>
@@ -367,6 +377,7 @@ onMounted(load)
       :title="`重置密码 · ${passwordTarget?.nickname || ''}`"
       width="460px"
       class="mgmt-dialog"
+      :lock-scroll="false"
       append-to-body
     >
       <p class="mgmt-form-tip">

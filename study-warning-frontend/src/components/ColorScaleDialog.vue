@@ -129,6 +129,7 @@ async function save() {
     width="700px"
     align-center
     destroy-on-close
+    :lock-scroll="false"
     :close-on-click-modal="true"
   >
     <template #header>

@@ -2,6 +2,7 @@
 import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 import { roleApi } from '../../api/system'
 import { can } from '../../auth/session'
+import { confirmAction } from '../../composables/useConfirm'
 import { notify, notifyError } from '../../composables/useNotice'
 
 const roles = ref([])
@@ -150,6 +151,13 @@ async function saveAssign() {
 }
 
 async function removeRole(row) {
+  const confirmed = await confirmAction({
+    title: '删除角色',
+    message: `确定删除角色「${row.name}」吗？该操作不可撤销。`,
+    confirmText: '删除',
+    tone: 'danger'
+  })
+  if (!confirmed) return
   try {
     await roleApi.remove(row.id)
     notify('角色已删除', 'success')
@@ -218,15 +226,15 @@ onMounted(load)
                   授权
                 </el-button>
                 <span v-if="row.builtin" class="mgmt-form-tip" style="margin: 0 0 0 6px">自动全量</span>
-                <el-popconfirm
+                <el-button
                   v-if="can('system:role:delete') && !row.builtin"
-                  title="确定删除这个角色吗？"
-                  @confirm="removeRole(row)"
+                  link
+                  type="danger"
+                  size="small"
+                  @click="removeRole(row)"
                 >
-                  <template #reference>
-                    <el-button link type="danger" size="small">删除</el-button>
-                  </template>
-                </el-popconfirm>
+                  删除
+                </el-button>
               </div>
             </template>
           </el-table-column>
@@ -239,6 +247,7 @@ onMounted(load)
       :title="editingRole ? '编辑角色' : '新增角色'"
       width="480px"
       class="mgmt-dialog"
+      :lock-scroll="false"
       append-to-body
     >
       <el-form label-width="88px" @submit.prevent>
@@ -266,6 +275,7 @@ onMounted(load)
       :title="`角色授权 · ${assignTarget?.name || ''}`"
       width="920px"
       class="mgmt-dialog"
+      :lock-scroll="false"
       append-to-body
     >
       <p class="mgmt-form-tip">

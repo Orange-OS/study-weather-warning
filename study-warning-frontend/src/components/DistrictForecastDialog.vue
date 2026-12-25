@@ -69,6 +69,7 @@ const barHeight = (r) => Math.max(8, ((r.hi - r.lo) / range.value.span) * 100)
     class="forecast-dialog"
     width="760px"
     align-center
+    :lock-scroll="false"
     :show-close="true"
     :close-on-click-modal="true"
     destroy-on-close

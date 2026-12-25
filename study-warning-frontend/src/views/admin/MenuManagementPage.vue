@@ -3,6 +3,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import ConsoleIcon from '../../components/console/ConsoleIcon.vue'
 import { menuApi } from '../../api/system'
 import { can } from '../../auth/session'
+import { confirmAction } from '../../composables/useConfirm'
 import { notify, notifyError } from '../../composables/useNotice'
 import { MENU_ICON_OPTIONS, PAGE_ROUTE_OPTIONS, SCREEN_ROUTE_OPTIONS } from '../../config/routeOptions'
 
@@ -171,6 +172,13 @@ async function saveMenu() {
 }
 
 async function removeMenu(node) {
+  const confirmed = await confirmAction({
+    title: '删除菜单',
+    message: `确定删除菜单「${node.name}」吗？该操作不可撤销。`,
+    confirmText: '删除',
+    tone: 'danger'
+  })
+  if (!confirmed) return
   try {
     await menuApi.remove(node.id)
     notify('菜单已删除', 'success')
@@ -277,15 +285,15 @@ onMounted(load)
                 >
                   编辑
                 </el-button>
-                <el-popconfirm
+                <el-button
                   v-if="can('system:menu:delete')"
-                  title="确定删除这个菜单吗？"
-                  @confirm="removeMenu(row)"
+                  link
+                  type="danger"
+                  size="small"
+                  @click="removeMenu(row)"
                 >
-                  <template #reference>
-                    <el-button link type="danger" size="small">删除</el-button>
-                  </template>
-                </el-popconfirm>
+                  删除
+                </el-button>
               </span>
             </template>
           </el-table-column>
@@ -305,6 +313,7 @@ onMounted(load)
       :title="editingMenu ? '编辑菜单' : '新增菜单'"
       width="680px"
       class="mgmt-dialog"
+      :lock-scroll="false"
       append-to-body
     >
       <div class="menu-dialog-tip">
@@ -389,9 +398,9 @@ onMounted(load)
   align-items: center;
   gap: 6px;
   padding: 4px;
-  border: 1px solid rgba(84, 141, 203, 0.28);
+  border: 1px solid #d7e1ee;
   border-radius: 10px;
-  background: rgba(5, 16, 34, 0.6);
+  background: #ffffff;
 }
 
 .menu-tab {
@@ -403,7 +412,7 @@ onMounted(load)
   border: 1px solid transparent;
   border-radius: 7px;
   background: transparent;
-  color: #93acc5;
+  color: #64748b;
   font: inherit;
   font-size: 14px;
   letter-spacing: 0.3px;
@@ -415,8 +424,8 @@ onMounted(load)
   min-width: 20px;
   padding: 1px 6px;
   border-radius: 9px;
-  background: rgba(72, 123, 177, 0.2);
-  color: #8eaac6;
+  background: #eff6ff;
+  color: #64748b;
   font-family: "Bahnschrift", "DIN Alternate", "Segoe UI", sans-serif;
   font-size: 12px;
   font-style: normal;
@@ -424,20 +433,20 @@ onMounted(load)
 }
 
 .menu-tab:hover {
-  color: #d7ebfc;
-  background: rgba(50, 111, 180, 0.12);
+  color: #2563eb;
+  background: #eff6ff;
 }
 
 .menu-tab.active {
-  border-color: rgba(94, 180, 252, 0.5);
-  background: linear-gradient(180deg, rgba(40, 112, 194, 0.62), rgba(18, 62, 119, 0.48));
-  color: #f1f8ff;
-  box-shadow: inset 0 1px 0 rgba(170, 216, 255, 0.18), 0 0 16px rgba(42, 124, 222, 0.16);
+  border-color: #2563eb;
+  background: #2563eb;
+  color: #ffffff;
+  box-shadow: 0 6px 16px rgba(37, 99, 235, 0.18);
 }
 
 .menu-tab.active em {
-  background: rgba(8, 33, 68, 0.6);
-  color: #9bdcff;
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
 }
 
 .menu-cell {
@@ -449,19 +458,19 @@ onMounted(load)
 
 .menu-cell > .console-icon {
   flex: none;
-  color: #7fc4f4;
+  color: #2563eb;
 }
 
 .menu-name {
   overflow: hidden;
-  color: #dbeaf9;
+  color: #1e2a3a;
   font-size: 14px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .menu-muted {
-  color: #6f8ca9;
+  color: #94a3b8;
 }
 
 .menu-actions {
@@ -474,18 +483,18 @@ onMounted(load)
 
 .menu-footer {
   justify-content: space-between;
-  color: #8caac7;
+  color: #64748b;
   font-size: 12px;
 }
 
 .menu-footer strong {
   margin: 0 2px;
-  color: #b6e3ff;
+  color: #2563eb;
   font-weight: 500;
 }
 
 .menu-footer-tip {
-  color: #6f8ba7;
+  color: #94a3b8;
   font-size: 12px;
 }
 
@@ -494,7 +503,7 @@ onMounted(load)
 }
 
 :deep(.menu-tree-table .el-table__expand-icon) {
-  color: #88bde8;
+  color: #2563eb;
 }
 
 .menu-dialog-tip {
@@ -503,10 +512,10 @@ onMounted(load)
   gap: 8px;
   margin-bottom: 18px;
   padding: 10px 13px;
-  border: 1px solid rgba(83, 150, 220, 0.28);
+  border: 1px solid #d7e1ee;
   border-radius: 8px;
-  background: rgba(21, 62, 110, 0.22);
-  color: #94b6d6;
+  background: #eff6ff;
+  color: #475569;
   font-size: 12px;
   line-height: 1.6;
 }
@@ -514,7 +523,7 @@ onMounted(load)
 .menu-dialog-tip .console-icon {
   flex: none;
   margin-top: 2px;
-  color: #78c9ff;
+  color: #2563eb;
 }
 
 .menu-form {

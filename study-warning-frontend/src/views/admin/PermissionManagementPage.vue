@@ -2,6 +2,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { permissionApi } from '../../api/system'
 import { can } from '../../auth/session'
+import { confirmAction } from '../../composables/useConfirm'
 import { notify, notifyError } from '../../composables/useNotice'
 
 const permissions = ref([])
@@ -101,6 +102,13 @@ async function save() {
 }
 
 async function removePermission(row) {
+  const confirmed = await confirmAction({
+    title: '删除权限',
+    message: `确定删除权限「${row.name}」吗？该操作不可撤销。`,
+    confirmText: '删除',
+    tone: 'danger'
+  })
+  if (!confirmed) return
   try {
     await permissionApi.remove(row.id)
     notify('权限已删除', 'success')
@@ -163,15 +171,15 @@ onMounted(load)
               >
                 编辑
               </el-button>
-              <el-popconfirm
+              <el-button
                 v-if="can('system:permission:delete')"
-                title="确定删除这个权限吗？"
-                @confirm="removePermission(row)"
+                link
+                type="danger"
+                size="small"
+                @click="removePermission(row)"
               >
-                <template #reference>
-                  <el-button link type="danger" size="small">删除</el-button>
-                </template>
-              </el-popconfirm>
+                删除
+              </el-button>
             </template>
           </el-table-column>
         </el-table>
@@ -183,6 +191,7 @@ onMounted(load)
       :title="editingPermission ? '编辑权限' : '新增权限'"
       width="500px"
       class="mgmt-dialog"
+      :lock-scroll="false"
       append-to-body
     >
       <p class="mgmt-form-tip">权限标识创建后不可修改，后端接口和前端按钮通过它校验权限。</p>
