@@ -79,6 +79,11 @@
   white-space: nowrap;
 }
 
+/* 表格操作列使用 link + size=small 时默认只有 12px，统一放大到正常正文大小 */
+.mgmt-table-wrap .el-table .el-button.is-link {
+  font-size: 14px;
+}
+
 .mgmt-code {
   padding: 2px 7px;
   border: 1px solid #d7e1ee;
