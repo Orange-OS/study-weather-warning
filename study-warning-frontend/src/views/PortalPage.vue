@@ -133,12 +133,6 @@ onBeforeUnmount(() => {
 <template>
   <div class="portal-page" translate="no">
     <div class="portal-stage">
-      <img
-        class="portal-bg-fill"
-        src="../assets/images/portal-bg-line.png"
-        alt=""
-        aria-hidden="true"
-      />
       <img class="portal-bg" src="../assets/images/portal-bg-line.png" alt="" aria-hidden="true" />
       <div class="portal-scrim" aria-hidden="true"></div>
 
@@ -291,27 +285,14 @@ onBeforeUnmount(() => {
   height: 100%;
 }
 
-.portal-bg-fill {
-  position: absolute;
-  inset: -40px;
-  width: calc(100% + 80px);
-  height: calc(100% + 80px);
-  object-fit: cover;
-  filter: blur(24px) brightness(.68);
-  opacity: .92;
-  pointer-events: none;
-  user-select: none;
-}
-
 .portal-bg {
   position: absolute;
   z-index: 1;
   inset: 0;
   width: 100%;
   height: 100%;
-  /* 背景按设计稿完整展示，比例不同时由页面底色补齐两侧/上下，不裁切楼阁和桥 */
-  object-fit: contain;
-  object-position: center;
+  /* 背景完整铺满舞台，不裁切、不留左右空边 */
+  object-fit: fill;
   pointer-events: none;
   user-select: none;
 }
