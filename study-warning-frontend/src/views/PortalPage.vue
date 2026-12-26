@@ -290,7 +290,9 @@ onBeforeUnmount(() => {
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  /* 背景按设计稿完整展示，比例不同时由页面底色补齐两侧/上下，不裁切楼阁和桥 */
+  object-fit: contain;
+  object-position: center;
   pointer-events: none;
   user-select: none;
 }
