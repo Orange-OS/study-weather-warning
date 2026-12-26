@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { accessibleMenu, allMenusForScope, authState, logout } from '../auth/session'
 import { confirmLogout } from '../auth/logoutFlow'
@@ -17,6 +17,8 @@ const userRole = computed(() => {
 })
 const toast = ref('')
 let toastTimer = null
+const userMenuOpen = ref(false)
+const userMenuRef = ref(null)
 
 function notify(message) {
   toast.value = message
@@ -24,6 +26,22 @@ function notify(message) {
   toastTimer = window.setTimeout(() => {
     toast.value = ''
   }, 2400)
+}
+
+function toggleUserMenu() {
+  userMenuOpen.value = !userMenuOpen.value
+}
+
+function onDocumentMouseDown(event) {
+  if (userMenuOpen.value && userMenuRef.value && !userMenuRef.value.contains(event.target)) {
+    userMenuOpen.value = false
+  }
+}
+
+function onKeydown(event) {
+  if (event.key === 'Escape') {
+    userMenuOpen.value = false
+  }
 }
 
 function navigate(routeName, label) {
@@ -46,6 +64,7 @@ function navigate(routeName, label) {
 }
 
 async function handleLogout() {
+  userMenuOpen.value = false
   if (!(await confirmLogout())) return
   await logout()
   await router.replace({ name: 'login' })
@@ -125,7 +144,14 @@ function openModule(item) {
   notify(`${item.name}模块页面将在后续阶段接入`)
 }
 
+onMounted(() => {
+  document.addEventListener('mousedown', onDocumentMouseDown)
+  window.addEventListener('keydown', onKeydown)
+})
+
 onBeforeUnmount(() => {
+  document.removeEventListener('mousedown', onDocumentMouseDown)
+  window.removeEventListener('keydown', onKeydown)
   window.clearTimeout(toastTimer)
 })
 </script>
@@ -154,17 +180,48 @@ onBeforeUnmount(() => {
           </div>
 
           <div class="header-right">
+            <div ref="userMenuRef" class="user-wrap">
+              <button
+                class="user"
+                type="button"
+                aria-haspopup="menu"
+                :aria-expanded="userMenuOpen"
+                @click="toggleUserMenu"
+              >
+                <span class="user-avatar">
+                  <ConsoleIcon name="user" :size="22" :stroke-width="1.4" />
+                </span>
+                <span class="user-copy"><b>{{ userName }}</b><i>{{ userRole }}</i></span>
+                <svg
+                  class="user-caret"
+                  :class="{ open: userMenuOpen }"
+                  viewBox="0 0 12 12"
+                  fill="none"
+                  aria-hidden="true"
+                >
+                  <path d="m2.5 4.5 3.5 3.5 3.5-3.5" />
+                </svg>
+              </button>
+
+              <Transition name="user-menu">
+                <div v-if="userMenuOpen" class="user-menu" role="menu">
+                  <button
+                    class="user-menu-item"
+                    type="button"
+                    role="menuitem"
+                    @click="handleLogout"
+                  >
+                    <ConsoleIcon name="arrow-right" :size="15" :stroke-width="1.6" />
+                    <span>退出登录</span>
+                  </button>
+                </div>
+              </Transition>
+            </div>
+
+            <span class="header-sep" aria-hidden="true"></span>
             <button class="bell" type="button" title="消息通知" @click="notify('暂无新的预警消息')">
               <ConsoleIcon name="bell" :size="21" :stroke-width="1.4" />
               <i class="bell-dot" aria-hidden="true"></i>
-            </button>
-            <span class="header-sep" aria-hidden="true"></span>
-            <div class="user">
-              <span class="user-avatar"><ConsoleIcon name="user" :size="22" :stroke-width="1.4" /></span>
-              <span class="user-copy"><b>{{ userName }}</b><i>{{ userRole }}</i></span>
-            </div>
-            <button class="portal-logout" type="button" title="退出登录" @click="handleLogout">
-              退出
             </button>
           </div>
         </header>
@@ -419,9 +476,23 @@ onBeforeUnmount(() => {
 }
 
 .user {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 10px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.user:focus-visible {
+  outline: 2px solid rgba(120, 193, 245, .65);
+  outline-offset: 4px;
+  border-radius: 8px;
 }
 
 .user-avatar {
@@ -457,23 +528,83 @@ onBeforeUnmount(() => {
   white-space: nowrap;
 }
 
-.portal-logout {
-  height: 30px;
-  padding: 0 13px;
-  border: 1px solid rgba(109, 174, 214, .36);
-  border-radius: 7px;
-  background: rgba(9, 26, 42, .5);
-  color: #9db6c9;
-  font-family: inherit;
-  font-size: 12px;
-  cursor: pointer;
-  transition: color .16s, border-color .16s, background .16s;
+.user-caret {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  stroke: #8ca8bf;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform .16s ease, stroke .16s ease;
 }
 
-.portal-logout:hover {
-  border-color: rgba(155, 213, 245, .72);
-  background: rgba(26, 80, 116, .42);
-  color: #e8f6ff;
+.user:hover .user-caret {
+  stroke: #c8ecff;
+}
+
+.user-caret.open {
+  transform: rotate(180deg);
+}
+
+.user-wrap {
+  position: relative;
+  flex: none;
+}
+
+.user-menu {
+  position: absolute;
+  top: calc(100% + 12px);
+  right: 0;
+  z-index: 30;
+  width: 154px;
+  padding: 6px;
+  border: 1px solid rgba(94, 162, 232, .42);
+  border-radius: 11px;
+  background: rgba(6, 18, 38, .97);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, .5), 0 0 22px rgba(42, 124, 222, .16);
+  backdrop-filter: blur(10px);
+}
+
+.user-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  height: 36px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #cfe3f7;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  transition: background .16s, color .16s;
+}
+
+.user-menu-item .console-icon {
+  flex: none;
+  color: #86c9f8;
+}
+
+.user-menu-item:hover,
+.user-menu-item:focus-visible {
+  background: rgba(56, 126, 204, .24);
+  color: #ffffff;
+  outline: 0;
+}
+
+.user-menu-enter-active,
+.user-menu-leave-active {
+  transition: opacity .16s ease, transform .16s ease;
+}
+
+.user-menu-enter-from,
+.user-menu-leave-to {
+  opacity: 0;
+  transform: translateY(-5px) scale(.98);
 }
 
 /* ── 主体 ─────────────────────────────────────────────── */
