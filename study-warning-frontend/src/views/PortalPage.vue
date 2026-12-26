@@ -325,9 +325,6 @@ onBeforeUnmount(() => {
   gap: 18px;
   height: 84px;
   padding: 0 46px;
-  border-bottom: 1px solid rgba(120, 190, 240, .12);
-  background: linear-gradient(180deg, rgba(3, 10, 19, .86) 0%, rgba(3, 10, 19, .34) 70%, rgba(3, 10, 19, 0) 100%);
-  backdrop-filter: blur(3px);
 }
 
 .portal-logo {
