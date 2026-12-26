@@ -471,6 +471,18 @@ CREATE TABLE IF NOT EXISTS `sys_schedule_task_log` (
     KEY `idx_schedule_log_started` (`started_at`)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '定时任务执行日志';
 
+CREATE TABLE IF NOT EXISTS `sys_schedule_task_log_line` (
+    `id`        BIGINT      NOT NULL AUTO_INCREMENT COMMENT '主键',
+    `log_id`    BIGINT      NOT NULL COMMENT '所属执行日志 id（sys_schedule_task_log.id）',
+    `line_no`   INT         NOT NULL COMMENT '本次执行内序号',
+    `logged_at` DATETIME    NOT NULL COMMENT '日志时间',
+    `level`     VARCHAR(16)          DEFAULT NULL COMMENT '日志级别',
+    `logger`    VARCHAR(255)         DEFAULT NULL COMMENT 'logger 名称',
+    `message`   LONGTEXT             COMMENT '日志内容（异常时含堆栈）',
+    PRIMARY KEY (`id`),
+    KEY `idx_schedule_log_line_log` (`log_id`, `line_no`)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '定时任务执行日志明细';
+
 INSERT IGNORE INTO `sys_schedule_task`
 (`task_key`, `task_name`, `task_type`, `description`, `cron_expression`, `zone`, `enabled`, `params_json`)
 VALUES

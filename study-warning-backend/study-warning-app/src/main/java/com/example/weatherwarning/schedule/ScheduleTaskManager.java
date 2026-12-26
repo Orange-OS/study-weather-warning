@@ -9,6 +9,7 @@ import com.example.weatherwarning.dto.ScheduleTaskView;
 import com.example.weatherwarning.entity.GridSource;
 import com.example.weatherwarning.entity.ScheduleTask;
 import com.example.weatherwarning.entity.ScheduleTaskLog;
+import com.example.weatherwarning.entity.ScheduleTaskLogLine;
 import com.example.weatherwarning.mapper.GridSourceMapper;
 import com.example.weatherwarning.mapper.ScheduleTaskMapper;
 import com.example.weatherwarning.model.SyncResult;
@@ -190,6 +191,10 @@ public class ScheduleTaskManager implements ApplicationRunner {
             throw ApiException.notFound("任务不存在：" + key);
         }
         return logService.recent(key, limit);
+    }
+
+    public List<ScheduleTaskLogLine> listLogLines(Long logId) {
+        return logService.lines(logId);
     }
 
     /* ── 天气任务 ─────────────────────────────────────────── */

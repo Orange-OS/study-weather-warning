@@ -4,6 +4,7 @@ import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.example.weatherwarning.dto.ScheduleTaskUpdateRequest;
 import com.example.weatherwarning.dto.ScheduleTaskView;
 import com.example.weatherwarning.entity.ScheduleTaskLog;
+import com.example.weatherwarning.entity.ScheduleTaskLogLine;
 import com.example.weatherwarning.schedule.ScheduleTaskManager;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -73,5 +74,11 @@ public class ScheduleTaskController {
     public List<ScheduleTaskLog> logs(@PathVariable("taskKey") String taskKey,
                                       @RequestParam(value = "limit", defaultValue = "50") int limit) {
         return taskManager.listLogs(taskKey, limit);
+    }
+
+    @GetMapping("/logs/{logId}/lines")
+    @SaCheckPermission("system:task:query")
+    public List<ScheduleTaskLogLine> logLines(@PathVariable("logId") Long logId) {
+        return taskManager.listLogLines(logId);
     }
 }

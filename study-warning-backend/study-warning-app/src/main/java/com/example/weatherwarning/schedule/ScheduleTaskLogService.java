@@ -3,6 +3,8 @@ package com.example.weatherwarning.schedule;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.example.weatherwarning.entity.ScheduleTask;
 import com.example.weatherwarning.entity.ScheduleTaskLog;
+import com.example.weatherwarning.entity.ScheduleTaskLogLine;
+import com.example.weatherwarning.mapper.ScheduleTaskLogLineMapper;
 import com.example.weatherwarning.mapper.ScheduleTaskLogMapper;
 import com.example.weatherwarning.mapper.ScheduleTaskMapper;
 import lombok.RequiredArgsConstructor;
@@ -33,7 +35,9 @@ public class ScheduleTaskLogService {
     private static final int MAX_MESSAGE_LENGTH = 1000;
 
     private final ScheduleTaskLogMapper logMapper;
+    private final ScheduleTaskLogLineMapper logLineMapper;
     private final ScheduleTaskMapper taskMapper;
+    private final TaskLogCapture capture;
 
     /**
      * 写入一条 RUNNING 日志，返回日志 id；写失败返回 null。
@@ -47,6 +51,7 @@ public class ScheduleTaskLogService {
             row.setStatus(STATUS_RUNNING);
             row.setStartedAt(LocalDateTime.now());
             logMapper.insert(row);
+            capture.begin(row.getId());
             return row.getId();
         } catch (Exception e) {
             log.warn("写入任务执行日志失败 taskKey={}: {}", taskKey, e.getMessage());
@@ -61,6 +66,7 @@ public class ScheduleTaskLogService {
         LocalDateTime finishedAt = LocalDateTime.now();
         long costMs = startedAt == null ? 0L : Math.max(0L, Duration.between(startedAt, finishedAt).toMillis());
         String safeMessage = truncate(message);
+        List<ScheduleTaskLogLine> lines = capture.end(logId);
 
         if (logId != null) {
             try {
@@ -74,6 +80,7 @@ public class ScheduleTaskLogService {
             } catch (Exception e) {
                 log.warn("更新任务执行日志失败 taskKey={}: {}", taskKey, e.getMessage());
             }
+            saveLines(logId, lines);
         }
 
         try {
@@ -134,6 +141,36 @@ public class ScheduleTaskLogService {
         } catch (Exception e) {
             log.warn("读取最近任务日志失败 taskKey={}: {}", taskKey, e.getMessage());
             return null;
+        }
+    }
+
+    public List<ScheduleTaskLogLine> lines(Long logId) {
+        if (logId == null) {
+            return Collections.emptyList();
+        }
+        try {
+            return logLineMapper.selectList(Wrappers.<ScheduleTaskLogLine>lambdaQuery()
+                    .eq(ScheduleTaskLogLine::getLogId, logId)
+                    .orderByAsc(ScheduleTaskLogLine::getLineNo)
+                    .last("limit 2000"));
+        } catch (Exception e) {
+            log.warn("读取任务执行日志明细失败 logId={}: {}", logId, e.getMessage());
+            return Collections.emptyList();
+        }
+    }
+
+    private void saveLines(Long logId, List<ScheduleTaskLogLine> lines) {
+        if (lines == null || lines.isEmpty()) {
+            return;
+        }
+        try {
+            for (ScheduleTaskLogLine line : lines) {
+                line.setId(null);
+                line.setLogId(logId);
+                logLineMapper.insert(line);
+            }
+        } catch (Exception e) {
+            log.warn("保存任务执行日志明细失败 logId={}: {}", logId, e.getMessage());
         }
     }
 
