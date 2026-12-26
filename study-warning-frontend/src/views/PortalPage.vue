@@ -327,6 +327,13 @@ onBeforeUnmount(() => {
   padding: 0 46px;
 }
 
+/* 抵消 main.css 里全局 header 的装饰线/渐变背景 */
+.portal-header::before,
+.portal-header::after {
+  content: none;
+  display: none;
+}
+
 .portal-logo {
   flex: none;
   display: flex;
