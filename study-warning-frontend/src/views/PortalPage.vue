@@ -133,6 +133,12 @@ onBeforeUnmount(() => {
 <template>
   <div class="portal-page" translate="no">
     <div class="portal-stage">
+      <img
+        class="portal-bg-fill"
+        src="../assets/images/portal-bg-line.png"
+        alt=""
+        aria-hidden="true"
+      />
       <img class="portal-bg" src="../assets/images/portal-bg-line.png" alt="" aria-hidden="true" />
       <div class="portal-scrim" aria-hidden="true"></div>
 
@@ -285,8 +291,21 @@ onBeforeUnmount(() => {
   height: 100%;
 }
 
+.portal-bg-fill {
+  position: absolute;
+  inset: -40px;
+  width: calc(100% + 80px);
+  height: calc(100% + 80px);
+  object-fit: cover;
+  filter: blur(24px) brightness(.68);
+  opacity: .92;
+  pointer-events: none;
+  user-select: none;
+}
+
 .portal-bg {
   position: absolute;
+  z-index: 1;
   inset: 0;
   width: 100%;
   height: 100%;
@@ -299,8 +318,8 @@ onBeforeUnmount(() => {
 
 .portal-scrim {
   position: absolute;
+  z-index: 2;
   inset: 0;
-  z-index: 0;
   pointer-events: none;
   background:
     radial-gradient(60% 42% at 50% 13%, rgba(3, 10, 20, .45) 0%, transparent 75%),
@@ -309,7 +328,7 @@ onBeforeUnmount(() => {
 
 .portal-shell {
   position: relative;
-  z-index: 1;
+  z-index: 3;
   display: flex;
   flex-direction: column;
   width: 100%;
