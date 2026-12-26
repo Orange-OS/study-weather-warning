@@ -64,5 +64,6 @@ export const scheduleTaskApi = {
   logs: (taskKey, limit = 50) =>
     request(
       `/api/system/schedule-tasks/${encodeURIComponent(taskKey)}/logs?limit=${encodeURIComponent(limit)}`
-    )
+    ),
+  logLines: (logId) => request(`/api/system/schedule-tasks/logs/${encodeURIComponent(logId)}/lines`)
 }

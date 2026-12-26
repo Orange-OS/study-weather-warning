@@ -19,6 +19,9 @@ const logsVisible = ref(false)
 const logsTask = ref(null)
 const logs = ref([])
 const logsLoading = ref(false)
+const expandedLogIds = ref([])
+const logLines = reactive({})
+const logLinesLoading = reactive({})
 
 const TYPE_LABELS = {
   WEATHER_CURRENT: '实况同步',
@@ -147,6 +150,7 @@ async function runTask(task) {
 async function openLogs(task) {
   logsTask.value = task
   logsVisible.value = true
+  expandedLogIds.value = []
   await loadLogs(task)
 }
 
@@ -160,6 +164,26 @@ async function loadLogs(task) {
     notifyError(err, '执行日志加载失败')
   } finally {
     logsLoading.value = false
+  }
+}
+
+async function toggleLogLines(log) {
+  const id = log.id
+  if (!id) return
+  if (expandedLogIds.value.includes(id)) {
+    expandedLogIds.value = expandedLogIds.value.filter((item) => item !== id)
+    return
+  }
+  expandedLogIds.value = [...expandedLogIds.value, id]
+  if (logLines[id]) return
+  logLinesLoading[id] = true
+  try {
+    const data = await scheduleTaskApi.logLines(id)
+    logLines[id] = Array.isArray(data) ? data : []
+  } catch (err) {
+    notifyError(err, '日志明细加载失败')
+  } finally {
+    logLinesLoading[id] = false
   }
 }
 
@@ -189,6 +213,17 @@ function formatCost(ms) {
   if (ms === null || ms === undefined) return '—'
   if (ms < 1000) return `${ms} ms`
   return `${(ms / 1000).toFixed(1)} s`
+}
+
+function formatLineTime(value) {
+  const text = formatTime(value)
+  return text === '—' ? text : text.slice(11)
+}
+
+function shortLogger(name) {
+  if (!name) return ''
+  const parts = String(name).split('.')
+  return parts[parts.length - 1]
 }
 
 onMounted(() => {
@@ -378,8 +413,31 @@ onBeforeUnmount(() => {
             <span class="task-log-trigger">{{ triggerLabel(log.triggerType) }}</span>
             <span>{{ formatTime(log.startedAt) }}</span>
             <span class="task-log-cost">耗时 {{ formatCost(log.costMs) }}</span>
+            <button type="button" class="task-log-toggle" @click="toggleLogLines(log)">
+              {{ expandedLogIds.includes(log.id) ? '收起明细' : '查看明细' }}
+            </button>
           </div>
           <p v-if="log.message">{{ log.message }}</p>
+          <div v-if="expandedLogIds.includes(log.id)" class="task-log-detail">
+            <div v-if="logLinesLoading[log.id]" class="task-log-empty">正在加载日志明细…</div>
+            <div v-else-if="!(logLines[log.id] && logLines[log.id].length)" class="task-log-empty">
+              本次执行没有捕获到日志明细
+            </div>
+            <div v-else class="task-log-entries">
+              <div
+                v-for="line in logLines[log.id]"
+                :key="line.id || line.lineNo"
+                class="task-log-entry"
+              >
+                <span class="task-log-time">{{ formatLineTime(line.loggedAt) }}</span>
+                <span class="task-log-level" :class="`lv-${String(line.level || '').toLowerCase()}`">
+                  {{ line.level || 'LOG' }}
+                </span>
+                <span class="task-log-logger" :title="line.logger">{{ shortLogger(line.logger) }}</span>
+                <span class="task-log-message">{{ line.message }}</span>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </el-dialog>
@@ -507,11 +565,97 @@ onBeforeUnmount(() => {
   color: #64748b;
 }
 
+.task-log-toggle {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #2563eb;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.task-log-toggle:hover {
+  color: #1d4ed8;
+  text-decoration: underline;
+}
+
 .task-log-row p {
   margin: 7px 0 0;
   color: #64748b;
   font-size: 12px;
   line-height: 1.6;
   word-break: break-word;
+}
+
+.task-log-detail {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed #e2e8f0;
+}
+
+.task-log-entries {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 240px;
+  overflow: auto;
+  padding-right: 4px;
+}
+
+.task-log-entry {
+  display: grid;
+  grid-template-columns: 64px 44px 110px minmax(0, 1fr);
+  gap: 8px;
+  align-items: start;
+  color: #334155;
+  font-family: "Cascadia Code", Consolas, monospace;
+  font-size: 11.5px;
+  line-height: 1.55;
+}
+
+.task-log-time {
+  color: #94a3b8;
+}
+
+.task-log-level {
+  color: #64748b;
+  font-size: 10.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.task-log-level.lv-info {
+  color: #2563eb;
+}
+
+.task-log-level.lv-debug {
+  color: #64748b;
+}
+
+.task-log-level.lv-warn {
+  color: #b45309;
+}
+
+.task-log-level.lv-error {
+  color: #dc2626;
+}
+
+.task-log-logger {
+  overflow: hidden;
+  color: #64748b;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.task-log-message {
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.task-log-empty {
+  padding: 4px 0;
+  color: #94a3b8;
+  font-size: 12px;
 }
 </style>
