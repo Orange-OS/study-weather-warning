@@ -36,13 +36,6 @@ const STATUS_META = {
   SKIPPED: { label: '跳过', cls: 'is-off' }
 }
 
-const PARAM_HINTS = {
-  WEATHER_CURRENT: '支持 locationCodes：点位编码数组或逗号分隔字符串，留空表示全部启用点位。',
-  WEATHER_FORECAST: '支持 locationCodes，以及 forecastDays（1~16，覆盖默认预报天数）。',
-  GRID_SOURCE:
-    '支持 lookbackHours（6~720）、retentionDays（0~365）、priority、paramCodes、initHours、stepsSpec。'
-}
-
 const enabledCount = computed(() => tasks.value.filter((task) => task.enabled).length)
 
 let refreshTimer = null
@@ -368,9 +361,6 @@ onBeforeUnmount(() => {
             :rows="8"
             spellcheck="false"
           />
-          <p class="mgmt-form-tip task-param-tip">
-            {{ PARAM_HINTS[editing?.type] || '使用 JSON 对象填写任务运行参数。' }}
-          </p>
         </el-form-item>
       </el-form>
       <template #footer>
@@ -484,10 +474,6 @@ onBeforeUnmount(() => {
   font-family: "Cascadia Code", Consolas, monospace;
   font-size: 12px;
   line-height: 1.6;
-}
-
-.task-param-tip {
-  margin: 6px 0 0;
 }
 
 .task-log-head {
