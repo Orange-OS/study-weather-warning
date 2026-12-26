@@ -268,10 +268,7 @@ onBeforeUnmount(() => {
           </el-table-column>
           <el-table-column label="Cron" min-width="210">
             <template #default="{ row }">
-              <div class="task-cron">
-                <span class="mgmt-code">{{ row.cron }}</span>
-                <small>{{ row.zone }}</small>
-              </div>
+              <span class="mgmt-code">{{ row.cron }}</span>
             </template>
           </el-table-column>
           <el-table-column label="状态" width="90">
@@ -289,9 +286,6 @@ onBeforeUnmount(() => {
                     {{ statusMeta(row.lastStatus).label }}
                   </span>
                   <span>{{ formatTime(row.lastRunAt) }}</span>
-                  <small v-if="row.lastMessage" :title="row.lastMessage">
-                    {{ row.lastMessage }}
-                  </small>
                 </template>
                 <span v-else class="task-muted">尚未执行</span>
               </div>
@@ -345,11 +339,6 @@ onBeforeUnmount(() => {
             </template>
           </el-table-column>
         </el-table>
-      </div>
-      <div class="mgmt-footer">
-        <span class="task-footer-tip">
-          修改 cron 或参数后立即生效，无需重启服务。停用任务后不会自动执行，仍可手动触发。
-        </span>
       </div>
     </div>
 
@@ -465,28 +454,12 @@ onBeforeUnmount(() => {
   white-space: nowrap;
 }
 
-.task-cron,
 .task-last {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 4px;
   min-width: 0;
-}
-
-.task-cron small {
-  color: #94a3b8;
-  font-size: 11px;
-}
-
-.task-last small {
-  display: block;
-  max-width: 100%;
-  overflow: hidden;
-  color: #64748b;
-  font-size: 11px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .task-muted {
@@ -499,11 +472,6 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 2px;
   flex-wrap: wrap;
-}
-
-.task-footer-tip {
-  color: #64748b;
-  font-size: 12px;
 }
 
 .mgmt-tag.is-danger {
