@@ -674,7 +674,15 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   gap: 12px;
+  padding: 0;
   margin-bottom: 14px;
+}
+
+/* 抵消 main.css 里全局 header 的装饰线/渐变背景 */
+.section-head::before,
+.section-head::after {
+  content: none;
+  display: none;
 }
 
 .section-bar {
