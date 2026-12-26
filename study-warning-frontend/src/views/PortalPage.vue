@@ -133,6 +133,9 @@ onBeforeUnmount(() => {
 <template>
   <div class="portal-page" translate="no">
     <div class="portal-stage">
+      <img class="portal-bg" src="../assets/images/portal-bg-line.png" alt="" aria-hidden="true" />
+      <div class="portal-scrim" aria-hidden="true"></div>
+
       <div class="portal-shell">
         <header class="portal-header">
           <div class="portal-logo">
@@ -280,6 +283,26 @@ onBeforeUnmount(() => {
   inset: 0;
   width: 100%;
   height: 100%;
+}
+
+.portal-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+  user-select: none;
+}
+
+.portal-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(60% 42% at 50% 13%, rgba(3, 10, 20, .45) 0%, transparent 75%),
+    linear-gradient(180deg, rgba(3, 10, 19, .56) 0%, rgba(3, 10, 19, .12) 24%, rgba(3, 10, 19, .08) 60%, rgba(3, 10, 19, .42) 100%);
 }
 
 .portal-shell {
