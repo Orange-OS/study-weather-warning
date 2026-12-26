@@ -133,9 +133,6 @@ onBeforeUnmount(() => {
 <template>
   <div class="portal-page" translate="no">
     <div class="portal-stage">
-      <img class="portal-bg" src="../assets/images/portal-bg.png" alt="" aria-hidden="true" />
-      <div class="portal-scrim" aria-hidden="true"></div>
-
       <div class="portal-shell">
         <header class="portal-header">
           <div class="portal-logo">
@@ -272,7 +269,8 @@ onBeforeUnmount(() => {
   position: fixed;
   inset: 0;
   overflow: hidden;
-  background: #050d18;
+  background:
+    radial-gradient(120% 110% at 50% 0%, #0d2744 0%, #08182d 46%, #040b15 100%);
   color: #e8f1f8;
   font-family: "MiSans", "PingFang SC", "Microsoft YaHei", sans-serif;
 }
@@ -282,27 +280,6 @@ onBeforeUnmount(() => {
   inset: 0;
   width: 100%;
   height: 100%;
-}
-
-.portal-bg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  pointer-events: none;
-  user-select: none;
-}
-
-/* 整体压暗 + 顶部/底部渐隐，保证卡片和文字压在复杂背景上仍清晰 */
-.portal-scrim {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  background:
-    linear-gradient(180deg, rgba(3, 10, 19, .72) 0%, rgba(3, 10, 19, .18) 22%, rgba(3, 10, 19, .06) 55%, rgba(3, 10, 19, .5) 100%),
-    radial-gradient(80% 70% at 50% 42%, transparent 20%, rgba(3, 10, 19, .34) 100%);
 }
 
 .portal-shell {
