@@ -1,10 +1,9 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { accessibleMenu, allMenusForScope, authState, logout } from '../auth/session'
 import { confirmLogout } from '../auth/logoutFlow'
 import ConsoleIcon from '../components/console/ConsoleIcon.vue'
-import WeatherIcon from '../components/WeatherIcon.vue'
 import monitorThumb from '../assets/images/screen-monitor-thumb.svg'
 import warningThumb from '../assets/images/screen-warning-thumb.svg'
 import serviceThumb from '../assets/images/screen-service-thumb.svg'
@@ -25,30 +24,6 @@ function notify(message) {
   toastTimer = window.setTimeout(() => {
     toast.value = ''
   }, 2400)
-}
-
-/* ── 顶栏：导航 / 天气 / 时间 / 用户 ─────────────────────────── */
-
-const navItems = [
-  { key: 'home', label: '首页', active: true },
-  { key: 'monitor', label: '监测预警', routeName: 'dashboard' },
-  { key: 'business', label: '业务管理', routeName: 'admin-workbench' },
-  { key: 'data', label: '数据资源' },
-  { key: 'decision', label: '决策支持' },
-  { key: 'help', label: '帮助中心' }
-]
-
-const visibleNavItems = computed(() =>
-  navItems.filter((item) => item.key !== 'monitor' || accessibleMenu('dashboard'))
-)
-
-function openNav(item) {
-  if (item.active) return
-  if (item.routeName) {
-    navigate(item.routeName, item.label)
-    return
-  }
-  notify(`${item.label}模块将在后续阶段接入`)
 }
 
 function navigate(routeName, label) {
@@ -75,18 +50,6 @@ async function handleLogout() {
   await logout()
   await router.replace({ name: 'login' })
 }
-
-const now = ref(new Date())
-let clockTimer = null
-const WEEKDAYS = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六']
-const pad2 = (value) => String(value).padStart(2, '0')
-const dateText = computed(
-  () => `${now.value.getFullYear()}年${now.value.getMonth() + 1}月${now.value.getDate()}日`
-)
-const weekText = computed(() => WEEKDAYS[now.value.getDay()])
-const timeText = computed(
-  () => `${pad2(now.value.getHours())}:${pad2(now.value.getMinutes())}:${pad2(now.value.getSeconds())}`
-)
 
 /* ── 大屏入口 ─────────────────────────────────────────────── */
 
@@ -162,14 +125,7 @@ function openModule(item) {
   notify(`${item.name}模块页面将在后续阶段接入`)
 }
 
-onMounted(() => {
-  clockTimer = window.setInterval(() => {
-    now.value = new Date()
-  }, 1000)
-})
-
 onBeforeUnmount(() => {
-  window.clearInterval(clockTimer)
   window.clearTimeout(toastTimer)
 })
 </script>
@@ -197,44 +153,7 @@ onBeforeUnmount(() => {
             </div>
           </div>
 
-          <span class="header-divider" aria-hidden="true"></span>
-
-          <div class="system-title">
-            <b>气象监测与预警</b>
-            <span>METEOROLOGICAL MONITORING &amp; EARLY WARNING</span>
-          </div>
-
-          <nav class="portal-nav" aria-label="主导航">
-            <button
-              v-for="item in visibleNavItems"
-              :key="item.key"
-              type="button"
-              :class="{ active: item.active }"
-              @click="openNav(item)"
-            >
-              {{ item.label }}
-            </button>
-          </nav>
-
           <div class="header-right">
-            <div class="weather">
-              <WeatherIcon type="晴间多云" :size="42" />
-              <div class="weather-copy">
-                <div class="weather-line"><b>石家庄</b><span>晴</span><strong>-3°C</strong></div>
-                <div class="weather-sub">湿度 36%　东北风 2级</div>
-              </div>
-            </div>
-
-            <span class="header-sep" aria-hidden="true"></span>
-
-            <div class="datetime">
-              <ConsoleIcon class="datetime-icon" name="calendar" :size="28" :stroke-width="1.4" />
-              <div class="datetime-copy">
-                <b>{{ dateText }}</b>
-                <span>{{ weekText }} {{ timeText }}</span>
-              </div>
-            </div>
-
             <button class="bell" type="button" title="消息通知" @click="notify('暂无新的预警消息')">
               <ConsoleIcon name="bell" :size="22" :stroke-width="1.4" />
               <i class="bell-dot" aria-hidden="true"></i>
@@ -262,14 +181,6 @@ onBeforeUnmount(() => {
             <span class="hero-line right" aria-hidden="true"></span>
           </div>
           <div class="hero-sub">SHIJIAZHUANG METEOROLOGICAL MONITORING AND EARLY WARNING SYSTEM</div>
-          <div class="hero-tagline">
-            <span>监测</span><i aria-hidden="true"></i>
-            <span>预警</span><i aria-hidden="true"></i>
-            <span>指挥</span><i aria-hidden="true"></i>
-            <span>服务</span>
-            <em aria-hidden="true"></em>
-            <span>以高精度气象保障高质量发展</span>
-          </div>
         </div>
 
         <section v-if="screens.length" class="portal-screens" aria-label="大屏中心">
@@ -341,47 +252,6 @@ onBeforeUnmount(() => {
           </div>
         </section>
 
-        <footer class="portal-footer">
-          <div class="footer-status">
-            <span class="status-dot" aria-hidden="true"></span>
-            <span class="status-copy">
-              <b>系统运行正常</b>
-              <span>SYSTEM RUNNING NORMALLY</span>
-            </span>
-          </div>
-          <span class="footer-sep" aria-hidden="true"></span>
-          <div class="footer-metric">
-            <ConsoleIcon class="footer-icon" name="users" :size="22" :stroke-width="1.4" />
-            <span class="footer-metric-copy"><label>在线站点</label><b>22 / 22</b></span>
-          </div>
-          <span class="footer-sep" aria-hidden="true"></span>
-          <div class="footer-metric">
-            <ConsoleIcon class="footer-icon" name="sync" :size="22" :stroke-width="1.4" />
-            <span class="footer-metric-copy"><label>数据接入</label><b>实时正常</b></span>
-          </div>
-          <span class="footer-sep" aria-hidden="true"></span>
-          <div class="footer-metric">
-            <ConsoleIcon class="footer-icon" name="bell" :size="22" :stroke-width="1.4" />
-            <span class="footer-metric-copy"><label>今日预警发布</label><b>2 次</b></span>
-          </div>
-          <span class="footer-sep" aria-hidden="true"></span>
-          <div class="footer-metric">
-            <span class="footer-metric-copy"><label>服务覆盖</label><b>全市 22 个县（区）</b></span>
-          </div>
-
-          <span class="footer-spacer"></span>
-
-          <div class="footer-meta">
-            <span>石家庄市气象监测与预警系统 V3.0</span>
-            <span class="footer-copy">
-              <svg class="shield" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-                <path d="M10 2.6 16.4 5v5.1c0 3.6-2.6 6.4-6.4 7.6-3.8-1.2-6.4-4-6.4-7.6V5L10 2.6Z" />
-                <path d="m7.3 9.9 2 2 3.5-3.9" />
-              </svg>
-              © 石家庄市气象局 版权所有
-            </span>
-          </div>
-        </footer>
       </div>
 
       <div v-if="toast" class="toast" role="status">{{ toast }}</div>
@@ -472,136 +342,12 @@ onBeforeUnmount(() => {
   color: #8fb7cd;
   white-space: nowrap;
 }
-.header-divider {
-  flex: none;
-  width: 1px;
-  height: 40px;
-  margin: 0 6px;
-  background: linear-gradient(180deg, transparent, rgba(126, 196, 230, .45), transparent);
-}
-.system-title {
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding-right: 10px;
-}
-.system-title b {
-  font-size: 19px;
-  font-weight: 500;
-  letter-spacing: 1.5px;
-  white-space: nowrap;
-}
-.system-title span {
-  font-size: 8.5px;
-  letter-spacing: .7px;
-  color: #8fb7cd;
-  white-space: nowrap;
-}
-.portal-nav {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 30px;
-}
-.portal-nav button {
-  position: relative;
-  padding: 5px 2px;
-  border: 0;
-  background: none;
-  color: #cfe3ef;
-  font: inherit;
-  font-size: 18px;
-  letter-spacing: 1.5px;
-  cursor: pointer;
-  white-space: nowrap;
-}
-.portal-nav button:hover {
-  color: #8fe9fb;
-}
-.portal-nav button.active {
-  color: #5fd6ee;
-}
-.portal-nav button.active::after {
-  content: "";
-  position: absolute;
-  left: 50%;
-  bottom: -3px;
-  width: 46px;
-  height: 3px;
-  border-radius: 2px;
-  transform: translateX(-50%);
-  background: linear-gradient(90deg, transparent, #5fd6ee 30%, #5fd6ee 70%, transparent);
-  box-shadow: 0 0 10px rgba(95, 214, 238, .8);
-}
 .header-right {
   flex: none;
+  margin-left: auto;
   display: flex;
   align-items: center;
   gap: 18px;
-}
-.weather {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-}
-.weather-copy {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-.weather-line {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  font-size: 17px;
-  letter-spacing: .5px;
-  white-space: nowrap;
-}
-.weather-line b {
-  font-weight: 500;
-}
-.weather-line strong {
-  font-size: 21px;
-  font-weight: 600;
-  color: #ffffff;
-  font-family: "Bahnschrift", "DIN Alternate", "Segoe UI", sans-serif;
-}
-.weather-sub {
-  font-size: 12.5px;
-  color: #93a7bc;
-  letter-spacing: .4px;
-  white-space: nowrap;
-}
-.header-sep {
-  width: 1px;
-  height: 40px;
-  background: linear-gradient(180deg, transparent, rgba(126, 196, 230, .35), transparent);
-}
-.datetime {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-}
-.datetime-icon {
-  color: #5fd6ee;
-  flex: none;
-}
-.datetime-copy b {
-  display: block;
-  font-size: 14.5px;
-  font-weight: 500;
-  color: #dbe9f3;
-  white-space: nowrap;
-}
-.datetime-copy span {
-  display: block;
-  margin-top: 2px;
-  font-size: 12.5px;
-  color: #9fb6c8;
-  white-space: nowrap;
 }
 .bell {
   position: relative;
@@ -714,8 +460,7 @@ onBeforeUnmount(() => {
   background: radial-gradient(56% 62% at 50% 52%, rgba(3, 10, 18, .5) 0%, rgba(3, 10, 18, .22) 56%, transparent 78%);
 }
 .hero-title-row,
-.hero-sub,
-.hero-tagline {
+.hero-sub {
   position: relative;
   z-index: 1;
 }
@@ -775,31 +520,6 @@ onBeforeUnmount(() => {
 .hero-sub::after {
   background: linear-gradient(90deg, rgba(126, 210, 238, .75), transparent);
 }
-.hero-tagline {
-  margin-top: 14px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 15.5px;
-  letter-spacing: 5px;
-  color: #cfe6f5;
-  white-space: nowrap;
-  text-shadow: 0 1px 10px rgba(0, 0, 0, .7);
-}
-.hero-tagline i {
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: rgba(126, 210, 238, .8);
-}
-.hero-tagline em {
-  width: 9px;
-  height: 9px;
-  margin: 0 4px;
-  border: 1px solid rgba(126, 210, 238, .7);
-  transform: rotate(45deg);
-}
-
 /* ── 大屏入口 ─────────────────────────────────────────── */
 .portal-screens {
   flex: none;
@@ -1080,110 +800,6 @@ onBeforeUnmount(() => {
 }
 .biz-card:hover .biz-arrow {
   color: #8fe9fb;
-}
-
-/* ── 底栏 ─────────────────────────────────────────────── */
-.portal-footer {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 3;
-  height: 66px;
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  padding: 0 42px 0 46px;
-  background: linear-gradient(180deg, transparent, rgba(6, 13, 22, .85));
-}
-.footer-status {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  flex: none;
-}
-.status-dot {
-  width: 9px;
-  height: 9px;
-  flex: none;
-  border-radius: 50%;
-  background: #34c38f;
-  box-shadow: 0 0 10px rgba(52, 195, 143, .9);
-}
-.status-copy b {
-  display: block;
-  font-size: 17px;
-  font-weight: 600;
-  letter-spacing: .8px;
-  color: #f2fbff;
-  white-space: nowrap;
-}
-.status-copy span {
-  display: block;
-  margin-top: 2px;
-  font-size: 9px;
-  letter-spacing: 1.3px;
-  color: #5fd6ee;
-  white-space: nowrap;
-}
-.footer-sep {
-  width: 1px;
-  height: 34px;
-  flex: none;
-  background: linear-gradient(180deg, transparent, rgba(126, 196, 230, .32), transparent);
-}
-.footer-metric {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  flex: none;
-}
-.footer-icon {
-  color: #5fd6ee;
-  flex: none;
-}
-.footer-metric-copy label {
-  display: block;
-  font-size: 12px;
-  letter-spacing: .4px;
-  color: #9fb6c8;
-  white-space: nowrap;
-}
-.footer-metric-copy b {
-  display: block;
-  margin-top: 2px;
-  font-size: 15.5px;
-  font-weight: 500;
-  letter-spacing: .5px;
-  color: #eaf5fc;
-  white-space: nowrap;
-}
-.footer-spacer {
-  flex: 1;
-}
-.footer-meta {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  flex: none;
-  font-size: 13.5px;
-  color: #b9d2e2;
-  white-space: nowrap;
-}
-.footer-copy {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  color: #9fb6c8;
-}
-.shield {
-  width: 17px;
-  height: 17px;
-  flex: none;
-  stroke: #9fb6c8;
-  stroke-width: 1.4;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
 
 /* ── 提示 ─────────────────────────────────────────────── */
