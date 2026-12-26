@@ -35,7 +35,8 @@ function adminPage(path, name, menuRouteName, permission, heading, subtitle) {
     'admin-users': () => import('../views/admin/UserManagementPage.vue'),
     'admin-roles': () => import('../views/admin/RoleManagementPage.vue'),
     'admin-menus': () => import('../views/admin/MenuManagementPage.vue'),
-    'admin-permissions': () => import('../views/admin/PermissionManagementPage.vue')
+    'admin-permissions': () => import('../views/admin/PermissionManagementPage.vue'),
+    'admin-tasks': () => import('../views/admin/ScheduleTaskPage.vue')
   }[name]
   return {
     path,
@@ -126,14 +127,13 @@ const routes = [
         'alert-triangle',
         '预警制作、审核发布与分发跟踪将在后续阶段接入。'
       ),
-      adminPlaceholder(
+      adminPage(
         'tasks',
         'admin-tasks',
         'admin-tasks',
+        'system:task:query',
         '任务调度',
-        '定时任务、流程调度与执行监控',
-        'clock',
-        '定时任务、流程调度与执行监控将在后续阶段接入。'
+        '定时任务启停、cron 与参数配置、执行日志'
       ),
       adminPage(
         'users',

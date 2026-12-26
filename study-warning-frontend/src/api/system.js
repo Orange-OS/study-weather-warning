@@ -47,3 +47,22 @@ export const permissionApi = {
   update: (id, payload) => request(`/api/system/permissions/${id}`, { method: 'PUT', body: payload }),
   remove: (id) => request(`/api/system/permissions/${id}`, { method: 'DELETE' })
 }
+
+export const scheduleTaskApi = {
+  list: () => request('/api/system/schedule-tasks'),
+  update: (taskKey, payload) =>
+    request(`/api/system/schedule-tasks/${encodeURIComponent(taskKey)}`, {
+      method: 'PUT',
+      body: payload
+    }),
+  start: (taskKey) =>
+    request(`/api/system/schedule-tasks/${encodeURIComponent(taskKey)}/start`, { method: 'POST' }),
+  stop: (taskKey) =>
+    request(`/api/system/schedule-tasks/${encodeURIComponent(taskKey)}/stop`, { method: 'POST' }),
+  run: (taskKey) =>
+    request(`/api/system/schedule-tasks/${encodeURIComponent(taskKey)}/run`, { method: 'POST' }),
+  logs: (taskKey, limit = 50) =>
+    request(
+      `/api/system/schedule-tasks/${encodeURIComponent(taskKey)}/logs?limit=${encodeURIComponent(limit)}`
+    )
+}
