@@ -12,8 +12,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
 
+import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * 天气同步编排：从数据库读取点位 → 抓取 → 转换 → 写库。
@@ -35,8 +38,15 @@ public class WeatherSyncService {
      * 实况同步（高频）。只请求 current 字段，只写 weather_current。
      */
     public SyncResult syncCurrent() {
+        return syncCurrent(Collections.emptyList());
+    }
+
+    /**
+     * 实况同步，可按点位编码过滤；locationCodes 为空表示全部启用点位。
+     */
+    public SyncResult syncCurrent(Collection<String> locationCodes) {
         SyncResult result = new SyncResult();
-        List<WeatherLocation> locations = enabledLocations(result);
+        List<WeatherLocation> locations = enabledLocations(result, locationCodes);
         if (locations.isEmpty()) {
             return result;
         }
@@ -74,8 +84,15 @@ public class WeatherSyncService {
      * 预报同步（低频）。只请求 daily 字段，只写 weather_daily。
      */
     public SyncResult syncForecast() {
+        return syncForecast(Collections.emptyList(), null);
+    }
+
+    /**
+     * 预报同步，可按点位编码过滤，并允许临时覆盖预报天数；参数为空时沿用全局配置。
+     */
+    public SyncResult syncForecast(Collection<String> locationCodes, Integer forecastDays) {
         SyncResult result = new SyncResult();
-        List<WeatherLocation> locations = enabledLocations(result);
+        List<WeatherLocation> locations = enabledLocations(result, locationCodes);
         if (locations.isEmpty()) {
             return result;
         }
@@ -90,7 +107,11 @@ public class WeatherSyncService {
             }
             long oneStart = System.currentTimeMillis();
             try {
-                List<WeatherDaily> dailyList = converter.toDailyList(location, openMeteoClient.fetchDaily(location));
+                List<WeatherDaily> dailyList = converter.toDailyList(
+                        location,
+                        forecastDays == null
+                                ? openMeteoClient.fetchDaily(location)
+                                : openMeteoClient.fetchDaily(location, forecastDays));
                 int rows = dataWriter.writeDaily(dailyList);
                 result.markSuccess(0, rows);
                 log.info("[{} {}] 预报抓取成功：{} 天，耗时 {}ms",
@@ -129,8 +150,19 @@ public class WeatherSyncService {
         return merged;
     }
 
-    private List<WeatherLocation> enabledLocations(SyncResult result) {
+    private List<WeatherLocation> enabledLocations(SyncResult result, Collection<String> locationCodes) {
         List<WeatherLocation> locations = locationService.listEnabled();
+        if (!CollectionUtils.isEmpty(locationCodes)) {
+            Set<String> allowed = locationCodes.stream()
+                    .filter(StringUtils::hasText)
+                    .map(String::trim)
+                    .collect(Collectors.toSet());
+            if (!allowed.isEmpty()) {
+                locations = locations.stream()
+                        .filter(location -> allowed.contains(location.getCode()))
+                        .collect(Collectors.toList());
+            }
+        }
         if (CollectionUtils.isEmpty(locations)) {
             log.warn("无启用地点，本轮跳过");
             return Collections.emptyList();

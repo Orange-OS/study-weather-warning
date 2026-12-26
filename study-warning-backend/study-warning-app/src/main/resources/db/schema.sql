@@ -431,3 +431,55 @@ VALUES
 ('system:permission:update', '编辑权限', '权限管理', '修改权限名称与说明', 30, 1),
 ('system:permission:delete', '删除权限', '权限管理', '删除未被角色使用的权限', 40, 1),
 ('weather:color-scale:update', '修改色卡', '色卡管理', '保存地图要素色卡配置', 10, 1);
+
+-- ------------------------------------------------------------
+-- 任务调度：系统任务配置 + 执行日志（网格下载任务复用 weather_grid_source）
+-- ------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `sys_schedule_task` (
+    `id`              BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+    `task_key`        VARCHAR(100) NOT NULL COMMENT '任务唯一标识，如 weather-current',
+    `task_name`       VARCHAR(100) NOT NULL COMMENT '任务显示名称',
+    `task_type`       VARCHAR(64)  NOT NULL COMMENT '任务类型：WEATHER_CURRENT / WEATHER_FORECAST',
+    `description`     VARCHAR(255)          DEFAULT NULL COMMENT '任务说明',
+    `cron_expression` VARCHAR(100) NOT NULL COMMENT 'cron 表达式',
+    `zone`            VARCHAR(64)  NOT NULL DEFAULT 'Asia/Shanghai' COMMENT 'cron 时区',
+    `enabled`         TINYINT      NOT NULL DEFAULT 1 COMMENT '是否启用：1 启用，0 停用',
+    `params_json`     TEXT                  DEFAULT NULL COMMENT '运行参数 JSON',
+    `last_run_at`     DATETIME              DEFAULT NULL COMMENT '最近执行时间',
+    `last_status`     VARCHAR(16)           DEFAULT NULL COMMENT '最近执行状态',
+    `last_message`    VARCHAR(1000)         DEFAULT NULL COMMENT '最近执行结果',
+    `last_cost_ms`    BIGINT                DEFAULT NULL COMMENT '最近执行耗时（毫秒）',
+    `create_time`     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    `update_time`     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uk_schedule_task_key` (`task_key`)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '定时任务配置';
+
+CREATE TABLE IF NOT EXISTS `sys_schedule_task_log` (
+    `id`           BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+    `task_key`     VARCHAR(100) NOT NULL COMMENT '任务唯一标识',
+    `task_name`    VARCHAR(100) NOT NULL COMMENT '任务名称快照',
+    `trigger_type` VARCHAR(16)  NOT NULL COMMENT '触发方式：SCHEDULE / MANUAL',
+    `status`       VARCHAR(16)  NOT NULL COMMENT '执行状态：RUNNING / SUCCESS / FAILED / SKIPPED',
+    `started_at`   DATETIME     NOT NULL COMMENT '开始时间',
+    `finished_at`  DATETIME              DEFAULT NULL COMMENT '结束时间',
+    `cost_ms`      BIGINT                DEFAULT NULL COMMENT '耗时（毫秒）',
+    `message`      VARCHAR(1000)         DEFAULT NULL COMMENT '执行结果/异常信息',
+    `create_time`  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    PRIMARY KEY (`id`),
+    KEY `idx_schedule_log_task_started` (`task_key`, `started_at`),
+    KEY `idx_schedule_log_started` (`started_at`)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '定时任务执行日志';
+
+INSERT IGNORE INTO `sys_schedule_task`
+(`task_key`, `task_name`, `task_type`, `description`, `cron_expression`, `zone`, `enabled`, `params_json`)
+VALUES
+('weather-current', '实况同步', 'WEATHER_CURRENT', '按整点抓取全部启用点位的实况数据', '0 0 * * * ?', 'Asia/Shanghai', 1, '{}'),
+('weather-forecast', '预报同步', 'WEATHER_FORECAST', '抓取未来逐日预报数据', '0 40 4,10,16,22 * * ?', 'Asia/Shanghai', 1, '{}');
+
+INSERT IGNORE INTO `sys_permission`
+(`code`, `name`, `module`, `description`, `sort_no`, `enabled`)
+VALUES
+('system:task:query', '查看任务调度', '任务调度', '查看定时任务列表与执行日志', 10, 1),
+('system:task:update', '管理任务调度', '任务调度', '启用/停用任务，修改 cron 与运行参数', 20, 1),
+('system:task:run', '立即执行任务', '任务调度', '手动触发一次定时任务', 30, 1);

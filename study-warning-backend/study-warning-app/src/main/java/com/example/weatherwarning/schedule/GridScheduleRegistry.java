@@ -46,6 +46,7 @@ public class GridScheduleRegistry {
     private final GridProperties properties;
     private final GridSourceMapper sourceMapper;
     private final GridDownloadService downloadService;
+    private final GridScheduleTaskRunner taskRunner;
 
     private final Map<Long, Registration> registrations = new ConcurrentHashMap<>();
 
@@ -68,6 +69,13 @@ public class GridScheduleRegistry {
      */
     @Scheduled(fixedDelayString = "${weather.grid.reconcile-interval-ms:60000}")
     public void reconcile() {
+        reconcileNow();
+    }
+
+    /**
+     * 立即与数据库对账一次。后台修改任务后调用，保证启停/改 cron 立刻生效。
+     */
+    public synchronized void reconcileNow() {
         try {
             doReconcile();
         } catch (Throwable t) {
@@ -100,21 +108,22 @@ public class GridScheduleRegistry {
                 log.error("[{}] poll_cron 非法，已跳过：{}", source.getSourceCode(), cron);
                 continue;
             }
+            String zoneId = StringUtils.hasText(source.getZone()) ? source.getZone().trim() : properties.getZone();
             alive.add(source.getId());
 
             Registration registered = registrations.get(source.getId());
-            if (registered != null && cron.equals(registered.cron)) {
+            if (registered != null && cron.equals(registered.cron) && zoneId.equals(registered.zone)) {
                 continue;
             }
             if (registered != null) {
                 registered.future.cancel(false);
             }
-            String zoneId = StringUtils.hasText(source.getZone()) ? source.getZone().trim() : properties.getZone();
             TimeZone zone = TimeZone.getTimeZone(zoneId);
+            String sourceName = source.getSourceName();
             ScheduledFuture<?> future = scheduler.schedule(
-                    () -> runOne(source.getId(), source.getSourceCode()),
+                    () -> taskRunner.run(source.getId(), source.getSourceCode(), sourceName, "SCHEDULE"),
                     new CronTrigger(cron, zone));
-            registrations.put(source.getId(), new Registration(cron, future));
+            registrations.put(source.getId(), new Registration(cron, zoneId, future));
             log.info("[{}] 已注册网格下载调度：cron={} ({})", source.getSourceCode(), cron, zone.getID());
         }
 
@@ -126,14 +135,6 @@ public class GridScheduleRegistry {
                 it.remove();
                 log.info("数据源 id={} 已停用或已删除，取消其调度", entry.getKey());
             }
-        }
-    }
-
-    private void runOne(Long sourceId, String sourceCode) {
-        try {
-            downloadService.syncSourceById(sourceId);
-        } catch (Throwable t) {
-            log.error("[{}] 网格下载任务异常，本轮终止", sourceCode, t);
         }
     }
 
@@ -158,10 +159,12 @@ public class GridScheduleRegistry {
 
     private static class Registration {
         private final String cron;
+        private final String zone;
         private final ScheduledFuture<?> future;
 
-        private Registration(String cron, ScheduledFuture<?> future) {
+        private Registration(String cron, String zone, ScheduledFuture<?> future) {
             this.cron = cron;
+            this.zone = zone;
             this.future = future;
         }
     }

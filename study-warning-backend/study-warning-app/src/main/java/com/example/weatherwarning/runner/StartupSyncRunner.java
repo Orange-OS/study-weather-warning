@@ -25,7 +25,15 @@ public class StartupSyncRunner implements ApplicationRunner {
     @Override
     public void run(ApplicationArguments args) {
         log.info("weather.task.run-on-startup=true，启动后先同步一次（实况 + 预报）");
-        weatherSyncTask.syncCurrent();
-        weatherSyncTask.syncForecast();
+        try {
+            weatherSyncTask.syncCurrent();
+        } catch (Throwable t) {
+            log.error("启动实况同步失败", t);
+        }
+        try {
+            weatherSyncTask.syncForecast();
+        } catch (Throwable t) {
+            log.error("启动预报同步失败", t);
+        }
     }
 }

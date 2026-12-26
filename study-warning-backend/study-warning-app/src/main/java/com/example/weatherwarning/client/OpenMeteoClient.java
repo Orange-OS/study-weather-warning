@@ -51,7 +51,14 @@ public class OpenMeteoClient {
      * 只抓逐日预报（不带 current 参数）。
      */
     public OpenMeteoResponse fetchDaily(WeatherLocation location) {
-        OpenMeteoResponse response = request(location, buildUrl(location, false, true));
+        return fetchDaily(location, properties.getApi().getForecastDays());
+    }
+
+    /**
+     * 只抓逐日预报，并临时覆盖预报天数（任务参数）。
+     */
+    public OpenMeteoResponse fetchDaily(WeatherLocation location, int forecastDays) {
+        OpenMeteoResponse response = request(location, buildUrl(location, false, true, forecastDays));
         if (response.getDaily() == null || response.getDaily().getTime() == null) {
             throw new WeatherFetchException("响应缺少 daily 节点，地点：" + location.getCode());
         }
@@ -88,6 +95,10 @@ public class OpenMeteoClient {
     }
 
     private String buildUrl(WeatherLocation location, boolean withCurrent, boolean withDaily) {
+        return buildUrl(location, withCurrent, withDaily, properties.getApi().getForecastDays());
+    }
+
+    private String buildUrl(WeatherLocation location, boolean withCurrent, boolean withDaily, int forecastDays) {
         String timezone = StringUtils.hasText(location.getTimezone())
                 ? location.getTimezone() : "Asia/Shanghai";
         UriComponentsBuilder builder = UriComponentsBuilder.fromHttpUrl(properties.getApi().getBaseUrl())
@@ -100,7 +111,7 @@ public class OpenMeteoClient {
         }
         if (withDaily) {
             builder.queryParam("daily", DAILY_FIELDS)
-                    .queryParam("forecast_days", properties.getApi().getForecastDays());
+                    .queryParam("forecast_days", Math.max(1, Math.min(16, forecastDays)));
         }
         return builder.build().toUriString();
     }

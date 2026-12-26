@@ -78,6 +78,8 @@ weather:
     forecast-days: 7           # 逐日预报天数
   task:
     enabled: true
+    # 注意：cron 运行时以数据库 sys_schedule_task 为准（后台「任务调度」页面可改，立即生效）；
+    # 下面两个 cron 仅在 sys_schedule_task 缺少对应任务行时作为初始值写入，不再直接注册 @Scheduled。
     # 实况：只取整点档。22 个点位若按 15 分钟抓是 96 轮 = 2112 次/天，超出接口 1000 次/天预算；
     # 整点抓 24 轮 = 528 次/天，加预报 88 次合计约 616 次/天，余量留给重试与启动同步
     current-cron: "0 0 * * * ?"
