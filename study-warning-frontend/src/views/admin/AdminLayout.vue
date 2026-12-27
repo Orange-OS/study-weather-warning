@@ -544,7 +544,9 @@ onBeforeUnmount(() => {
   height: 64px;
   /* 抵消 main.css 里大屏 header 的全局 padding 与上下装饰线 */
   padding: 0 60px 0 24px;
-  background: #eef3f9;
+  border-bottom: 1px solid #dbe6f2;
+  background: linear-gradient(180deg, #ffffff 0%, #f2f7fd 100%);
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
 }
 
 .admin-header::before,
