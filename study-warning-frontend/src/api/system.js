@@ -67,3 +67,15 @@ export const scheduleTaskApi = {
     ),
   logLines: (logId) => request(`/api/system/schedule-tasks/logs/${encodeURIComponent(logId)}/lines`)
 }
+
+export const stationApi = {
+  list: () => request('/api/weather/stations'),
+  create: (payload) => request('/api/weather/stations', { method: 'POST', body: payload }),
+  update: (id, payload) =>
+    request(`/api/weather/stations/${encodeURIComponent(id)}`, { method: 'PUT', body: payload }),
+  setEnabled: (id, enabled) =>
+    request(`/api/weather/stations/${encodeURIComponent(id)}/enabled`, {
+      method: 'PUT',
+      body: { enabled }
+    })
+}

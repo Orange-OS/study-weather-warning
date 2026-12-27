@@ -37,7 +37,8 @@ function adminPage(path, name, menuRouteName, permission, heading, subtitle) {
     'admin-menus': () => import('../views/admin/MenuManagementPage.vue'),
     'admin-permissions': () => import('../views/admin/PermissionManagementPage.vue'),
     'admin-tasks': () => import('../views/admin/ScheduleTaskPage.vue'),
-    'admin-data': () => import('../views/admin/DataManagementPage.vue')
+    'admin-data': () => import('../views/admin/DataManagementPage.vue'),
+    'admin-stations': () => import('../views/admin/StationManagementPage.vue')
   }[name]
   return {
     path,
@@ -95,14 +96,13 @@ const routes = [
           subtitle: '欢迎回来，{user} | 石家庄市气象监测与预警系统'
         }
       },
-      adminPlaceholder(
+      adminPage(
         'stations',
         'admin-stations',
         'admin-stations',
+        null,
         '站点管理',
-        '全市 22 个采集点位 · 站点布局与运行状态',
-        'pin',
-        '站点列表、运行状态与运维管理将在后续阶段接入。'
+        '全市采集点位 · 站点配置与运行状态'
       ),
       adminPage(
         'data',
