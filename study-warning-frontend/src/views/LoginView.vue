@@ -73,7 +73,7 @@ async function handleSubmit() {
     if (profile?.mustChangePassword) {
       await router.replace({ name: 'change-password' })
     } else {
-      await router.replace(safeRedirect(route.query.redirect, '/portal'))
+      await router.replace(safeRedirect(route.query.redirect, '/admin/workbench'))
     }
   } catch (err) {
     notify(err?.message || '登录失败，请稍后重试')

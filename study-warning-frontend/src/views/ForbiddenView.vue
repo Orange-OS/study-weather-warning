@@ -21,7 +21,7 @@ async function signOut() {
       <h1>没有访问权限</h1>
       <p>当前账号未被授予该页面或该操作所需的权限。如需开通，请联系系统管理员。</p>
       <div class="forbidden-actions">
-        <button class="primary" type="button" @click="router.replace({ name: 'portal' })">返回门户</button>
+        <button class="primary" type="button" @click="router.replace({ name: 'admin-workbench' })">返回工作台</button>
         <button type="button" @click="signOut">退出登录</button>
       </div>
     </section>

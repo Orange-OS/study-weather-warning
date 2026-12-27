@@ -72,12 +72,6 @@ const routes = [
     meta: { title: `无权访问 · ${SYSTEM_TITLE}` }
   },
   {
-    path: '/portal',
-    name: 'portal',
-    component: () => import('../views/PortalPage.vue'),
-    meta: { title: `业务门户 · ${SYSTEM_TITLE}` }
-  },
-  {
     path: '/dashboard',
     name: 'dashboard',
     component: DashboardView,
@@ -201,6 +195,7 @@ const routes = [
   { path: '/system', redirect: '/admin/color-scales' },
   { path: '/system/color-scales', redirect: '/admin/color-scales' },
   { path: '/cesium', redirect: '/weather-3d' },
+  { path: '/portal', redirect: '/admin/workbench' },
   { path: '/admin/index.html', redirect: '/admin/workbench' },
   { path: '/cesium/index.html', redirect: '/weather-3d' },
   {
@@ -223,7 +218,7 @@ router.beforeEach(async (to) => {
       const session = authState()
       if (session.user) {
         if (session.user.mustChangePassword) return { name: 'change-password' }
-        return { name: 'portal' }
+        return { name: 'admin-workbench' }
       }
     } catch {
       clearSession()

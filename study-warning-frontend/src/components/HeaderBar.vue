@@ -12,12 +12,12 @@ defineProps({
   live: { type: Boolean, default: false }
 })
 
-/** 返回系统导航页：不依赖来源页或浏览器历史，固定进入门户 */
+/** 返回后台工作台：不依赖来源页或浏览器历史 */
 const router = useRouter()
 
-/** 返回后台：先回到系统导航页，再从导航进入各管理页面 */
+/** 返回后台工作台 */
 function goAdmin() {
-  router.push({ name: 'portal' })
+  router.push({ name: 'admin-workbench' })
 }
 
 const now = ref(new Date())

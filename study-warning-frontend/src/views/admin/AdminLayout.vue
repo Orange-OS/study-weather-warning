@@ -28,10 +28,6 @@ function openMenu(item) {
   if (item.routeName && route.name !== item.routeName) router.push({ name: item.routeName })
 }
 
-function goPortal() {
-  router.push({ name: 'portal' })
-}
-
 async function handleLogout() {
   userMenuOpen.value = false
   if (!(await confirmLogout())) return
@@ -157,11 +153,6 @@ onBeforeUnmount(() => {
                 <span>{{ dateText }}　{{ weekdayText }}</span>
               </div>
             </div>
-            <button class="side-back" type="button" @click="goPortal">
-              <ConsoleIcon name="grid" :size="18" :stroke-width="1.5" />
-              <span>返回导航</span>
-              <ConsoleIcon class="side-back-arrow" name="arrow-right" :size="15" :stroke-width="1.6" />
-            </button>
           </div>
         </aside>
 
