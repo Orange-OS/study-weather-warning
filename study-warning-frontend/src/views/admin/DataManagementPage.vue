@@ -132,12 +132,12 @@ onMounted(async () => {
     <div class="mgmt-card">
       <div class="mgmt-table-wrap">
         <el-table :data="rows" height="100%" class="current-table">
-          <el-table-column label="观测时间" min-width="150">
+          <el-table-column label="观测时间" min-width="150" align="center">
             <template #default="{ row }">
               <span class="data-time">{{ formatTime(row.dataTime) }}</span>
             </template>
           </el-table-column>
-          <el-table-column label="点位" min-width="220">
+          <el-table-column label="点位" min-width="220" align="center">
             <template #default="{ row }">
               <div class="data-station">
                 <b>{{ row.locationName }}</b>
@@ -145,28 +145,28 @@ onMounted(async () => {
               </div>
             </template>
           </el-table-column>
-          <el-table-column label="气温" min-width="100" align="right">
+          <el-table-column label="气温" min-width="100" align="center">
             <template #default="{ row }">{{ formatNumber(row.temperature, 1, ' ℃') }}</template>
           </el-table-column>
-          <el-table-column label="体感温度" min-width="110" align="right">
+          <el-table-column label="体感温度" min-width="110" align="center">
             <template #default="{ row }">{{ formatNumber(row.apparentTemp, 1, ' ℃') }}</template>
           </el-table-column>
-          <el-table-column label="湿度" min-width="90" align="right">
+          <el-table-column label="湿度" min-width="90" align="center">
             <template #default="{ row }">{{ formatHumidity(row.humidity) }}</template>
           </el-table-column>
-          <el-table-column label="降水" min-width="100" align="right">
+          <el-table-column label="降水" min-width="100" align="center">
             <template #default="{ row }">{{ formatNumber(row.precipitation, 1, ' mm') }}</template>
           </el-table-column>
-          <el-table-column label="天气现象" min-width="110">
+          <el-table-column label="天气现象" min-width="110" align="center">
             <template #default="{ row }">{{ row.weatherText || '—' }}</template>
           </el-table-column>
-          <el-table-column label="风速" min-width="120" align="right">
+          <el-table-column label="风速" min-width="120" align="center">
             <template #default="{ row }">{{ formatNumber(row.windSpeed, 1, ' km/h') }}</template>
           </el-table-column>
-          <el-table-column label="风向" min-width="120">
+          <el-table-column label="风向" min-width="120" align="center">
             <template #default="{ row }">{{ formatWindDir(row.windDir) }}</template>
           </el-table-column>
-          <el-table-column label="气压" min-width="120" align="right">
+          <el-table-column label="气压" min-width="120" align="center">
             <template #default="{ row }">{{ formatNumber(row.pressure, 1, ' hPa') }}</template>
           </el-table-column>
         </el-table>
@@ -209,8 +209,10 @@ onMounted(async () => {
 .data-station {
   display: flex;
   flex-direction: column;
+  align-items: center;
   gap: 2px;
   min-width: 0;
+  text-align: center;
 }
 
 .data-station b {
