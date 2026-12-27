@@ -24,12 +24,14 @@ const adminMenus = computed(() => session.menus.filter((node) => node.scope === 
 const topMenus = computed(() => {
   const byOrder = (a, b) => (a.sortNo ?? 0) - (b.sortNo ?? 0) || a.id - b.id
   const all = session.menus.filter((node) => node.enabled !== 0)
-  const admin = all.filter((node) => node.scope === 'ADMIN').slice().sort(byOrder)
-  const screens = all
-    .filter((node) => node.scope === 'SCREEN' && (node.routeName || node.children?.length))
+  return all
+    .filter(
+      (node) =>
+        node.scope === 'ADMIN' ||
+        (node.scope === 'SCREEN' && (node.routeName || node.children?.length))
+    )
     .slice()
     .sort(byOrder)
-  return [...admin, ...screens]
 })
 
 const currentRouteName = computed(() => String(route.name || ''))
