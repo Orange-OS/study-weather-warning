@@ -9,6 +9,7 @@ import com.example.weatherwarning.mapper.WeatherCurrentMapper;
 import com.example.weatherwarning.mapper.WeatherDailyMapper;
 import com.example.weatherwarning.service.WeatherLocationService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -16,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 /**
@@ -45,10 +47,18 @@ public class WeatherController {
      */
     @GetMapping("/current")
     public List<WeatherCurrent> current(@RequestParam(required = false) String locationCode,
+                                        @RequestParam(required = false)
+                                        @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
+                                        LocalDateTime startTime,
+                                        @RequestParam(required = false)
+                                        @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
+                                        LocalDateTime endTime,
                                         @RequestParam(required = false, defaultValue = "50") Integer limit) {
         int size = Math.min(Math.max(limit, 1), 2000);
         LambdaQueryWrapper<WeatherCurrent> wrapper = Wrappers.<WeatherCurrent>lambdaQuery()
                 .eq(StringUtils.hasText(locationCode), WeatherCurrent::getLocationCode, locationCode)
+                .ge(startTime != null, WeatherCurrent::getDataTime, startTime)
+                .le(endTime != null, WeatherCurrent::getDataTime, endTime)
                 .orderByDesc(WeatherCurrent::getDataTime)
                 .last("limit " + size);
         return currentMapper.selectList(wrapper);
