@@ -21,7 +21,6 @@ const userRole = computed(() => {
 })
 const adminMenus = computed(() => session.menus.filter((node) => node.scope === 'ADMIN'))
 
-const heading = computed(() => route.meta.heading || '工作台')
 const currentRouteName = computed(() => String(route.name || ''))
 
 function openMenu(item) {
@@ -92,12 +91,6 @@ function findMenuTrail(nodes, routeName, trail = []) {
 
 const menuTrail = computed(() => findMenuTrail(adminMenus.value, currentRouteName.value))
 
-const breadcrumb = computed(() => {
-  const trail = menuTrail.value
-  if (trail?.length) return trail
-  return [{ id: `crumb-${currentRouteName.value}`, name: heading.value }]
-})
-
 /** 当前一级菜单 id，用于顶栏高亮和左侧二级菜单筛选 */
 const activeTopId = computed(() => menuTrail.value?.[0]?.id ?? null)
 
@@ -163,40 +156,6 @@ onBeforeUnmount(() => {
               <span>SHIJIAZHUANG METEOROLOGICAL BUREAU</span>
             </div>
           </div>
-
-          <nav class="head-crumb" aria-label="面包屑">
-              <button
-                type="button"
-                class="crumb-link"
-                @click="router.push({ name: 'admin-workbench' })"
-              >
-                首页
-              </button>
-              <template v-for="(item, index) in breadcrumb" :key="item.id || item.name">
-                <ConsoleIcon
-                  class="crumb-sep"
-                  name="chevron-right"
-                  :size="12"
-                  :stroke-width="1.8"
-                  aria-hidden="true"
-                />
-                <button
-                  v-if="item.routeName && index < breadcrumb.length - 1"
-                  type="button"
-                  class="crumb-link"
-                  @click="router.push({ name: item.routeName })"
-                >
-                  {{ item.name }}
-                </button>
-                <span
-                  v-else
-                  class="crumb-current"
-                  :aria-current="index === breadcrumb.length - 1 ? 'page' : undefined"
-                >
-                  {{ item.name }}
-                </span>
-              </template>
-          </nav>
 
           <nav class="head-nav" aria-label="一级菜单">
             <button
@@ -860,48 +819,6 @@ onBeforeUnmount(() => {
 .user-menu-leave-to {
   opacity: 0;
   transform: translateY(-5px) scale(0.98);
-}
-
-.head-crumb {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  max-width: 100%;
-  overflow: hidden;
-  font-size: 12.5px;
-  line-height: 1.4;
-  color: #64748b;
-  white-space: nowrap;
-}
-
-.crumb-link {
-  flex: none;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: #64748b;
-  font: inherit;
-  cursor: pointer;
-  transition: color 0.16s;
-}
-
-.crumb-link:hover,
-.crumb-link:focus-visible {
-  color: #2563eb;
-  outline: 0;
-}
-
-.crumb-current {
-  min-width: 0;
-  overflow: hidden;
-  color: #1e2a3a;
-  font-weight: 500;
-  text-overflow: ellipsis;
-}
-
-.crumb-sep {
-  flex: none;
-  color: #94a3b8;
 }
 
 /* ── 子页面容器 ─────────────────────────────────────────── */
