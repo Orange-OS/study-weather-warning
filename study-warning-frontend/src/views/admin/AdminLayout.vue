@@ -20,6 +20,17 @@ const userRole = computed(() => {
   return names.length ? names.join(' / ') : '已登录用户'
 })
 const adminMenus = computed(() => session.menus.filter((node) => node.scope === 'ADMIN'))
+/** 顶栏一级菜单：后台菜单与大屏入口合并展示，点击大屏入口直接进入全屏大屏页 */
+const topMenus = computed(() => {
+  const byOrder = (a, b) => (a.sortNo ?? 0) - (b.sortNo ?? 0) || a.id - b.id
+  const all = session.menus.filter((node) => node.enabled !== 0)
+  const admin = all.filter((node) => node.scope === 'ADMIN').slice().sort(byOrder)
+  const screens = all
+    .filter((node) => node.scope === 'SCREEN' && (node.routeName || node.children?.length))
+    .slice()
+    .sort(byOrder)
+  return [...admin, ...screens]
+})
 
 const currentRouteName = computed(() => String(route.name || ''))
 
@@ -159,7 +170,7 @@ onBeforeUnmount(() => {
 
           <nav class="head-nav" aria-label="一级菜单">
             <button
-              v-for="menu in adminMenus"
+              v-for="menu in topMenus"
               :key="menu.id"
               type="button"
               class="head-nav-item"

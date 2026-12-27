@@ -10,7 +10,6 @@ import { MENU_ICON_OPTIONS, PAGE_ROUTE_OPTIONS, SCREEN_ROUTE_OPTIONS } from '../
 const menuTree = ref([])
 const loading = ref(false)
 const treeKey = ref(0)
-const activeScope = ref('ADMIN')
 
 const dialogVisible = ref(false)
 const editingMenu = ref(null)
@@ -41,29 +40,8 @@ function countNodes(nodes) {
 
 const allMenus = computed(() => flatten(menuTree.value))
 
-const scopeTabs = computed(() => [
-  {
-    value: 'ADMIN',
-    label: '后台菜单',
-    count: countNodes(menuTree.value.filter((node) => node.scope === 'ADMIN'))
-  },
-  {
-    value: 'SCREEN',
-    label: '大屏菜单',
-    count: countNodes(menuTree.value.filter((node) => node.scope === 'SCREEN'))
-  }
-])
-
 const routeOptions = computed(() =>
   form.scope === 'SCREEN' ? SCREEN_ROUTE_OPTIONS : PAGE_ROUTE_OPTIONS
-)
-
-const newRootLabel = computed(() => {
-  return activeScope.value === 'SCREEN' ? '新增大屏菜单' : '新增后台根菜单'
-})
-
-const activeTree = computed(() =>
-  menuTree.value.filter((node) => node.scope === activeScope.value)
 )
 
 const parentOptions = computed(() => {
@@ -101,15 +79,11 @@ async function load() {
   }
 }
 
-function switchScope(scope) {
-  activeScope.value = scope
-}
-
 function openCreate(parent) {
   editingMenu.value = null
   form.code = ''
   form.parentId = parent?.id || 0
-  form.scope = parent?.scope || activeScope.value
+  form.scope = parent?.scope || 'ADMIN'
   form.name = ''
   form.routeName = ''
   form.icon = ''
@@ -194,24 +168,13 @@ onMounted(load)
 <template>
   <div class="mgmt-page">
     <div class="mgmt-toolbar">
-      <div class="menu-tabs" role="tablist" aria-label="菜单布局">
-        <button
-          v-for="tab in scopeTabs"
-          :key="tab.value"
-          type="button"
-          role="tab"
-          class="menu-tab"
-          :class="{ active: activeScope === tab.value }"
-          :aria-selected="activeScope === tab.value"
-          @click="switchScope(tab.value)"
-        >
-          <span>{{ tab.label }}</span>
-          <em>{{ tab.count }}</em>
-        </button>
+      <div class="mgmt-summary">
+        共 <strong>{{ countNodes(menuTree) }}</strong> 个菜单节点
+        <span v-if="loading"> · 加载中…</span>
       </div>
       <div class="mgmt-actions">
         <el-button v-if="can('system:menu:create')" type="primary" @click="openCreate(null)">
-          {{ newRootLabel }}
+          新增菜单
         </el-button>
       </div>
     </div>
@@ -219,8 +182,8 @@ onMounted(load)
     <div class="mgmt-card">
       <div class="mgmt-table-wrap">
         <el-table
-          :key="`${activeScope}-${treeKey}`"
-          :data="activeTree"
+          :key="treeKey"
+          :data="menuTree"
           row-key="id"
           :tree-props="{ children: 'children' }"
           default-expand-all
@@ -248,6 +211,13 @@ onMounted(load)
           <el-table-column label="菜单编码" min-width="165">
             <template #default="{ row }">
               <span class="mgmt-code">{{ row.code }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column label="布局" width="86" align="center">
+            <template #default="{ row }">
+              <span class="mgmt-tag" :class="row.scope === 'SCREEN' ? 'is-warn' : 'is-info'">
+                {{ row.scope === 'SCREEN' ? '大屏' : '后台' }}
+              </span>
             </template>
           </el-table-column>
           <el-table-column label="页面路由" min-width="190">
@@ -301,7 +271,7 @@ onMounted(load)
       </div>
       <div class="mgmt-footer menu-footer">
         <span>
-          当前布局共 <strong>{{ activeTree.length ? countNodes(activeTree) : 0 }}</strong> 个节点
+          共 <strong>{{ countNodes(menuTree) }}</strong> 个节点
           <span v-if="loading"> · 加载中…</span>
         </span>
         <span class="menu-footer-tip">菜单只控制导航可见性，接口权限请在角色管理中配置</span>
