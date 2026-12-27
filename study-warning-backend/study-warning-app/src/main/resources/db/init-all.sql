@@ -444,7 +444,10 @@ VALUES
 ('system:permission:create', '新增权限', '权限管理', '新增权限标识', 20, 1),
 ('system:permission:update', '编辑权限', '权限管理', '修改权限名称与说明', 30, 1),
 ('system:permission:delete', '删除权限', '权限管理', '删除未被角色使用的权限', 40, 1),
-('weather:color-scale:update', '修改色卡', '色卡管理', '保存地图要素色卡配置', 10, 1);
+('weather:color-scale:update', '修改色卡', '色卡管理', '保存地图要素色卡配置', 10, 1),
+('weather:station:query', '查询站点', '站点管理', '查看采集站点列表与运行状态', 10, 1),
+('weather:station:create', '新增站点', '站点管理', '新增采集站点', 20, 1),
+('weather:station:update', '编辑站点', '站点管理', '修改站点信息与启停状态', 30, 1);
 
 -- ------------------------------------------------------------
 -- 任务调度：系统任务配置 + 执行日志（网格下载任务复用 weather_grid_source）
