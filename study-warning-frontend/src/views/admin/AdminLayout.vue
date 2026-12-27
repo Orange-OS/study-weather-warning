@@ -148,7 +148,7 @@ onBeforeUnmount(() => {
       <div class="admin-scrim" aria-hidden="true"></div>
 
       <div class="admin-shell">
-        <aside class="admin-side">
+        <header class="admin-header">
           <div class="side-brand">
             <svg class="brand-logo" viewBox="0 0 64 64" fill="none" aria-hidden="true">
               <circle cx="31" cy="34" r="16" />
@@ -164,28 +164,7 @@ onBeforeUnmount(() => {
             </div>
           </div>
 
-          <nav v-if="sideMenuItems.length" class="side-nav" aria-label="后台子菜单">
-            <MenuNav
-              :items="sideMenuItems"
-              :current="currentRouteName"
-              @select="openMenu"
-            />
-          </nav>
-
-          <div class="side-bottom">
-            <div class="side-clock" aria-label="当前时间">
-              <ConsoleIcon class="side-clock-icon" name="calendar" :size="23" :stroke-width="1.4" />
-              <div class="side-clock-copy">
-                <b>{{ timeText }}</b>
-                <span>{{ dateText }}　{{ weekdayText }}</span>
-              </div>
-            </div>
-          </div>
-        </aside>
-
-        <div class="admin-main">
-          <header class="admin-header">
-            <nav class="head-crumb" aria-label="面包屑">
+          <nav class="head-crumb" aria-label="面包屑">
               <button
                 type="button"
                 class="crumb-link"
@@ -217,23 +196,23 @@ onBeforeUnmount(() => {
                   {{ item.name }}
                 </span>
               </template>
-            </nav>
+          </nav>
 
-            <nav class="head-nav" aria-label="一级菜单">
-              <button
-                v-for="menu in adminMenus"
-                :key="menu.id"
-                type="button"
-                class="head-nav-item"
-                :class="{ active: activeTopId === menu.id }"
-                @click="openTopMenu(menu)"
-              >
-                <ConsoleIcon :name="menu.icon || 'grid'" :size="16" :stroke-width="1.5" />
-                <span>{{ menu.name }}</span>
-              </button>
-            </nav>
+          <nav class="head-nav" aria-label="一级菜单">
+            <button
+              v-for="menu in adminMenus"
+              :key="menu.id"
+              type="button"
+              class="head-nav-item"
+              :class="{ active: activeTopId === menu.id }"
+              @click="openTopMenu(menu)"
+            >
+              <ConsoleIcon :name="menu.icon || 'grid'" :size="16" :stroke-width="1.5" />
+              <span>{{ menu.name }}</span>
+            </button>
+          </nav>
 
-            <div class="head-tools">
+          <div class="head-tools">
               <div ref="userMenuRef" class="tool-user-wrap">
                 <button
                   class="tool-user"
@@ -277,8 +256,29 @@ onBeforeUnmount(() => {
                 <ConsoleIcon name="bell" :size="23" :stroke-width="1.45" />
                 <i class="bell-badge" aria-hidden="true">3</i>
               </button>
+          </div>
+        </header>
+
+        <div class="admin-body" :class="{ 'no-side': !sideMenuItems.length }">
+          <aside v-if="sideMenuItems.length" class="admin-side">
+            <nav class="side-nav" aria-label="后台子菜单">
+              <MenuNav
+                :items="sideMenuItems"
+                :current="currentRouteName"
+                @select="openMenu"
+              />
+            </nav>
+
+            <div class="side-bottom">
+              <div class="side-clock" aria-label="当前时间">
+                <ConsoleIcon class="side-clock-icon" name="calendar" :size="23" :stroke-width="1.4" />
+                <div class="side-clock-copy">
+                  <b>{{ timeText }}</b>
+                  <span>{{ dateText }}　{{ weekdayText }}</span>
+                </div>
+              </div>
             </div>
-          </header>
+          </aside>
 
           <div class="admin-route">
             <RouterView />
@@ -338,8 +338,20 @@ onBeforeUnmount(() => {
   position: absolute;
   inset: 0;
   z-index: 2;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.admin-body {
+  flex: 1;
+  min-height: 0;
   display: grid;
   grid-template-columns: 286px minmax(0, 1fr);
+}
+
+.admin-body.no-side {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 /* ── 左侧栏 ─────────────────────────────────────────────── */
@@ -394,7 +406,7 @@ onBeforeUnmount(() => {
 .side-nav {
   flex: 1 1 auto;
   min-height: 0;
-  margin-top: 38px;
+  margin-top: 0;
   padding-right: 2px;
   overflow-y: auto;
   display: flex;
@@ -565,14 +577,6 @@ onBeforeUnmount(() => {
 }
 
 /* ── 右侧主区 ───────────────────────────────────────────── */
-.admin-main {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  min-height: 0;
-  padding: 16px 60px 24px 24px;
-}
-
 .admin-header {
   flex: none;
   display: flex;
@@ -580,7 +584,8 @@ onBeforeUnmount(() => {
   gap: 24px;
   height: 64px;
   /* 抵消 main.css 里大屏 header 的全局 padding 与上下装饰线 */
-  padding: 0;
+  padding: 0 60px 0 24px;
+  background: #eef3f9;
 }
 
 .admin-header::before,
@@ -905,6 +910,7 @@ onBeforeUnmount(() => {
   min-height: 0;
   min-width: 0;
   overflow: auto;
+  padding: 16px 60px 24px 24px;
 }
 
 </style>
