@@ -207,7 +207,7 @@ onBeforeUnmount(() => {
               :class="{ active: activeTopId === menu.id }"
               @click="openTopMenu(menu)"
             >
-              <ConsoleIcon :name="menu.icon || 'grid'" :size="16" :stroke-width="1.5" />
+              <ConsoleIcon :name="menu.icon || 'grid'" :size="18" :stroke-width="1.5" />
               <span>{{ menu.name }}</span>
             </button>
           </nav>
@@ -607,15 +607,15 @@ onBeforeUnmount(() => {
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
   height: 100%;
-  padding: 0 14px;
+  padding: 0 16px;
   border: 0;
   border-radius: 8px 8px 0 0;
   background: transparent;
   color: #64748b;
   font: inherit;
-  font-size: 14px;
+  font-size: 16px;
   letter-spacing: 0.2px;
   white-space: nowrap;
   cursor: pointer;
@@ -639,8 +639,8 @@ onBeforeUnmount(() => {
 .head-nav-item.active::after {
   content: "";
   position: absolute;
-  left: 14px;
-  right: 14px;
+  left: 16px;
+  right: 16px;
   bottom: 0;
   height: 2px;
   border-radius: 2px 2px 0 0;
