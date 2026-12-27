@@ -28,6 +28,22 @@ function openMenu(item) {
   if (item.routeName && route.name !== item.routeName) router.push({ name: item.routeName })
 }
 
+function firstRouteName(node) {
+  if (!node || node.enabled === 0) return null
+  if (node.routeName) return node.routeName
+  for (const child of node.children || []) {
+    const found = firstRouteName(child)
+    if (found) return found
+  }
+  return null
+}
+
+function openTopMenu(menu) {
+  if (menu.enabled === 0) return
+  const target = firstRouteName(menu)
+  if (target) router.push({ name: target })
+}
+
 async function handleLogout() {
   userMenuOpen.value = false
   if (!(await confirmLogout())) return
@@ -74,10 +90,21 @@ function findMenuTrail(nodes, routeName, trail = []) {
   return null
 }
 
+const menuTrail = computed(() => findMenuTrail(adminMenus.value, currentRouteName.value))
+
 const breadcrumb = computed(() => {
-  const trail = findMenuTrail(adminMenus.value, currentRouteName.value)
+  const trail = menuTrail.value
   if (trail?.length) return trail
   return [{ id: `crumb-${currentRouteName.value}`, name: heading.value }]
+})
+
+/** 当前一级菜单 id，用于顶栏高亮和左侧二级菜单筛选 */
+const activeTopId = computed(() => menuTrail.value?.[0]?.id ?? null)
+
+/** 左侧栏只保留当前一级菜单下的二级/更深菜单 */
+const sideMenuItems = computed(() => {
+  const top = adminMenus.value.find((node) => node.id === activeTopId.value)
+  return (top?.children || []).filter((node) => node.enabled !== 0)
 })
 
 function onKeydown(event) {
@@ -137,9 +164,9 @@ onBeforeUnmount(() => {
             </div>
           </div>
 
-          <nav class="side-nav" aria-label="后台菜单">
+          <nav v-if="sideMenuItems.length" class="side-nav" aria-label="后台子菜单">
             <MenuNav
-              :items="adminMenus"
+              :items="sideMenuItems"
               :current="currentRouteName"
               @select="openMenu"
             />
@@ -190,6 +217,20 @@ onBeforeUnmount(() => {
                   {{ item.name }}
                 </span>
               </template>
+            </nav>
+
+            <nav class="head-nav" aria-label="一级菜单">
+              <button
+                v-for="menu in adminMenus"
+                :key="menu.id"
+                type="button"
+                class="head-nav-item"
+                :class="{ active: activeTopId === menu.id }"
+                @click="openTopMenu(menu)"
+              >
+                <ConsoleIcon :name="menu.icon || 'grid'" :size="16" :stroke-width="1.5" />
+                <span>{{ menu.name }}</span>
+              </button>
             </nav>
 
             <div class="head-tools">
@@ -546,6 +587,59 @@ onBeforeUnmount(() => {
 .admin-header::after {
   content: none;
   display: none;
+}
+
+.head-nav {
+  flex: none;
+  display: flex;
+  align-items: stretch;
+  align-self: stretch;
+  gap: 2px;
+  margin-left: 4px;
+}
+
+.head-nav-item {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 100%;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 8px 8px 0 0;
+  background: transparent;
+  color: #64748b;
+  font: inherit;
+  font-size: 14px;
+  letter-spacing: 0.2px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.16s, background 0.16s;
+}
+
+.head-nav-item .console-icon {
+  flex: none;
+}
+
+.head-nav-item:hover {
+  background: #eff6ff;
+  color: #2563eb;
+}
+
+.head-nav-item.active {
+  color: #2563eb;
+  font-weight: 600;
+}
+
+.head-nav-item.active::after {
+  content: "";
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 0;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: #2563eb;
 }
 
 .head-tools {
