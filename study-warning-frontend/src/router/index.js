@@ -36,7 +36,8 @@ function adminPage(path, name, menuRouteName, permission, heading, subtitle) {
     'admin-roles': () => import('../views/admin/RoleManagementPage.vue'),
     'admin-menus': () => import('../views/admin/MenuManagementPage.vue'),
     'admin-permissions': () => import('../views/admin/PermissionManagementPage.vue'),
-    'admin-tasks': () => import('../views/admin/ScheduleTaskPage.vue')
+    'admin-tasks': () => import('../views/admin/ScheduleTaskPage.vue'),
+    'admin-data': () => import('../views/admin/DataManagementPage.vue')
   }[name]
   return {
     path,
@@ -103,14 +104,13 @@ const routes = [
         'pin',
         '站点列表、运行状态与运维管理将在后续阶段接入。'
       ),
-      adminPlaceholder(
+      adminPage(
         'data',
         'admin-data',
         'admin-data',
+        null,
         '数据管理',
-        '实况、预报与网格数据资源 · 接入与质量控制',
-        'database',
-        '数据接入、质量检查与资源目录将在后续阶段接入。'
+        '实况数据查询 · 按点位与日期筛选'
       ),
       adminPlaceholder(
         'warnings',

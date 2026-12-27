@@ -169,6 +169,26 @@ export async function loadDaily(locationCode) {
   }
 }
 
+/** 启用的采集点位（实况查询筛选用） */
+export async function loadLocations() {
+    const data = await getJSON('/api/weather/locations')
+    return Array.isArray(data) ? data : []
+}
+
+/**
+ * 查询实况数据，可按点位与时间区间过滤。
+ * startTime / endTime 使用本地时间格式：YYYY-MM-DDTHH:mm:ss
+ */
+export async function searchCurrents({ locationCode, startTime, endTime, limit = 2000 } = {}) {
+    const query = new URLSearchParams()
+    if (locationCode) query.set('locationCode', locationCode)
+    if (startTime) query.set('startTime', startTime)
+    if (endTime) query.set('endTime', endTime)
+    query.set('limit', String(limit))
+    const data = await getJSON(`/api/weather/current?${query.toString()}`)
+    return Array.isArray(data) ? data : []
+}
+
 /* ── 网格文件（ECMWF GRIB2）三级联动：数据源 → 起报 → 时效 ─────────── */
 
 /** 启用的网格数据源 */
